@@ -13,7 +13,7 @@ Send a JSON body, one request per button press:
 - `id` (required): a string of 1-64 characters, or a number. Each id has its own independent state. Any id works; a new one starts with all counts at zero.
 - `button` (required): exactly one of "a", "b", "c", "up", "down".
 
-Response: HTTP 200 with `Content-Type: image/png`. The body is a 320x240 PNG (8-bit RGB), not JSON. It shows the id, a press count for each of the five buttons, and highlights the button that was pressed most recently.
+Response: HTTP 200 with `Content-Type: image/png`. The body is a 320x240 PNG (8-bit RGB), not JSON. If the most recent button was "a", it says "Hoy gets a grade of A". Otherwise it shows the id, a press count for each of the five buttons, and highlights the button that was pressed most recently.
 
 Example:
 

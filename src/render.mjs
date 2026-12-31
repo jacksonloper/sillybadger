@@ -46,12 +46,24 @@ function textWidth(str, scale) {
   return ([...str].length * (GLYPH_W + 1) - 1) * scale;
 }
 
+function renderGradeA() {
+  const cv = new Canvas();
+  cv.rect(0, 0, WIDTH, HEIGHT, BG);
+  cv.textCentered("Hoy gets", WIDTH / 2, 20, 5, TEXT);
+  cv.textCentered("a grade of", WIDTH / 2, 66, 5, TEXT);
+  cv.textCentered("A", WIDTH / 2, 116, 15, LIT);
+  return encodePng(WIDTH, HEIGHT, cv.px);
+}
+
 /**
  * Draw the screen for one device.
  * state: { id, last_button, a_count, b_count, c_count, up_count, down_count }
- * The most recently pressed button is highlighted.
+ * After "a", that's a message. Otherwise it's the press counts, with the most
+ * recently pressed button highlighted.
  */
 export function renderScreen(state) {
+  if (state.last_button === "a") return renderGradeA();
+
   const cv = new Canvas();
   cv.rect(0, 0, WIDTH, HEIGHT, BG);
 

@@ -14,8 +14,9 @@ A Netlify function that takes button states for a device and returns its
 - `id` (required): string of 1-64 characters, or a number. Each id has its own state.
 - `button` (required): one of `"a"`, `"b"`, `"c"`, `"up"`, `"down"`.
 
-The response is a 320x240 `image/png` showing how many times each button has
-been pressed, with the most recent one highlighted. Bad input gets a 400 with a
+The response is a 320x240 `image/png`. After `"a"` it says "Hoy gets a grade of
+A". After any other button it shows how many times each one has been pressed,
+with the most recent one highlighted. Bad input gets a 400 with a
 JSON `{ "error": ... }` body.
 
 `GET /api/screen?id=badger-01` returns the current screen without changing anything.
