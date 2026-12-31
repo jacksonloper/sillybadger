@@ -36,6 +36,7 @@ The response is a 320x240 `image/png` of the badger after that press. Bad input 
 JSON `{ "error": ... }` body.
 
 `GET /api/screen?id=badger-01` returns the current screen without changing anything.
+Badges should fetch it every 2 minutes so the screen keeps up with the badger; `llms.txt` tells them to.
 
 ```sh
 curl -X POST https://<site>.netlify.app/api/screen \

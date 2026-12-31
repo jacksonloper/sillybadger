@@ -24,7 +24,17 @@ Example:
 
 GET https://sillybadger.netlify.app/api/screen?id=badger-01
 
-Returns the current screen and changes nothing. The badger's needs change with time, and other devices can press buttons, so it's worth asking again now and then.
+Returns the current screen and changes nothing.
+
+## Keep the screen fresh
+
+The badger's needs change with time, and other devices can press buttons, so a screen goes stale. An app showing the screen should:
+
+- Fetch the screen with GET when it starts.
+- Fetch it again with GET every 2 minutes for as long as it is running, and show the new image.
+- After a button press, show the image the POST returned, and count the next 2 minutes from then.
+
+Use GET for these refreshes, never POST: a POST is a button press. If a refresh fails, keep showing the last image and try again at the next 2 minute mark.
 
 ## Errors
 
