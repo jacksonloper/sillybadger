@@ -1,7 +1,7 @@
 import { inflateSync } from "node:zlib";
 import { encodePng } from "./png.mjs";
 import { glyph, GLYPH_W, GLYPH_H } from "./font.mjs";
-import { grade, scene, SURPRISE_COUNT } from "./pet.mjs";
+import { grade, isAsleep, scene, SURPRISE_COUNT } from "./pet.mjs";
 import { COLOURS as ICON_COLOURS, ICONS } from "./icons.mjs";
 import { COLOURS, SCENES, SCENE_W } from "./scenes.mjs";
 
@@ -101,7 +101,7 @@ const SCENE_BOTTOM = 134;
 const SCENE_LEFT = { football: 64, kite: 64, gone: 64 }; // where to crop from, if not the middle
 
 /** What each button does at the moment, in words and pictures. */
-function buttonTiles(pet) {
+function buttonTiles(pet, now) {
   const tiles = {
     a: { word: "Feed", icon: "pizza", colour: [255, 160, 64], need: "food" },
     b: { word: "Play", icon: "ball", colour: [110, 214, 110], need: "fun" },
@@ -111,6 +111,9 @@ function buttonTiles(pet) {
       : { word: "Hug", icon: "heart", colour: [255, 120, 130] },
     down: { word: "Wow!", icon: "gift", colour: [255, 140, 200] },
   };
+  if (isAsleep(pet, now)) {
+    for (const tile of [tiles.a, tiles.b, tiles.up, tiles.down]) Object.assign(tile, { word: "Wake", icon: "bell", alert: false });
+  }
   if (pet.gone) for (const tile of Object.values(tiles)) Object.assign(tile, { word: "Hug", icon: "heart", alert: false });
   return tiles;
 }
@@ -127,7 +130,7 @@ function drawAlert(cv, x, y) {
 }
 
 /** A, B and C: what it does, and the need it fills up. */
-function drawNeedTile(cv, cx, tile, level, pressed, gone) {
+function drawNeedTile(cv, cx, tile, level, pressed, quiet) {
   const x = cx - TILE_W / 2;
   drawTile(cv, x, TILES_TOP, TILE_W, HEIGHT - TILES_TOP, tile.colour, pressed);
   const w = 24 + 5 + textWidth(tile.word, 2);
@@ -136,7 +139,7 @@ function drawNeedTile(cv, cx, tile, level, pressed, gone) {
   cv.rect(x + 6, TILES_TOP + 31, TILE_W - 12, 12, BG);
   cv.rect(x + 8, TILES_TOP + 33, Math.round((TILE_W - 16) * level / 100), 8, level < 25 ? RED : tile.colour);
   for (let i = 0; i < 4; i++) cv.rect(cx - 6 + i * 2, HEIGHT - 9 + i * 2, 12 - i * 4, 2, pressed ? BG : tile.colour);
-  if (level < 25 && !gone) drawAlert(cv, x, TILES_TOP);
+  if (level < 25 && !quiet) drawAlert(cv, x, TILES_TOP);
 }
 
 /** Up and Down: what it does, with the picture level with the button. */
@@ -176,10 +179,10 @@ export function renderScreen(pet, now) {
   lines.forEach((line, i) => cv.textCentered(line, SIDE_X / 2, top + i * 16, 2, TEXT));
 
   cv.textCentered(pet.gone ? "?" : grade(pet), (SIDE_X + WIDTH) / 2 + 1, 3, 4, LIT);
-  const tiles = buttonTiles(pet);
+  const tiles = buttonTiles(pet, now);
   for (const [button, cx] of Object.entries(BUTTON_X)) {
     const level = pet.gone ? 0 : pet[tiles[button].need];
-    drawNeedTile(cv, cx, tiles[button], level, pet.pressed === button, pet.gone);
+    drawNeedTile(cv, cx, tiles[button], level, pet.pressed === button, pet.gone || isAsleep(pet, now));
   }
   drawSideTile(cv, 42, BUTTON_Y.up, tiles.up, pet.pressed === "up");
   drawSideTile(cv, 128, BUTTON_Y.down, tiles.down, pet.pressed === "down");

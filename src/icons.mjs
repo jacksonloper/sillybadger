@@ -26,6 +26,10 @@ export const ICONS = {
     "............", "..rrr..rrr..", ".rrrrrrrrrr.", "rrwwrrrrrrrr", "rrwrrrrrrrrr", "rrrrrrrrrrrr",
     ".rrrrrrrrrr.", "..rrrrrrrr..", "...rrrrrr...", "....rrrr....", ".....rr.....", "............",
   ],
+  bell: [
+    ".....yy.....", "....yyyy....", "...ywyyyy...", "..ywyyyyyy..", "..ywyyyyyy..", "..ywyyyyyy..",
+    "..yyyyyyyy..", ".yyyyyyyyyy.", "yyyyyyyyyyyy", "oooooooooooo", ".....rr.....", ".....rr.....",
+  ],
   gift: [
     "...yy..yy...", "..y..yy..y..", "...yyyyyy...", "pppppyyppppp", "pppppyyppppp", "............",
     ".ppppyypppp.", ".ppppyypppp.", ".yyyyyyyyyy.", ".ppppyypppp.", ".ppppyypppp.", ".ppppyypppp.",
