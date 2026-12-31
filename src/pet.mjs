@@ -40,6 +40,7 @@ export function catchUp(pet, now) {
     messAt: pet.messAt + newMesses * MESS_EVERY,
     gone: pet.gone || now - pet.seen > GONE_AFTER,
     found: pet.found ?? [],
+    pressed: null, // like gotAnA
     gotAnA: false, // only shown to whoever pressed the button
   };
   for (const need in LOSS_PER_HOUR) next[need] = clamp(pet[need] - LOSS_PER_HOUR[need] * hours);
@@ -95,6 +96,7 @@ export function press(before, button, now, random = Math.random) {
     if (pet.isNew) pet.found = [...pet.found, pet.doing];
   };
   pet.doneAt = 0;
+  pet.pressed = button;
   pet.isNew = false;
   const canSurprise = !pet.gone && !isAsleep(pet, now) && ["a", "b", "up"].includes(button);
 

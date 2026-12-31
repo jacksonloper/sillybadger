@@ -62,5 +62,5 @@ export const BEDTIMES = ["All tucked in. Night night!", "One bedtime story, and 
 export const NOT_SLEEPY = ["Bedtime? It said NO!"];
 export const TIDIED = ["All tidy. So shiny!", "You found the smelly sock. Phew!", "All clean. What a hero!"];
 export const MOVED_IN = ["A badger moved in! It's yours to look after."];
-export const MOVED_OUT = ["It went to live with a raccoon! Press a button to say sorry."];
+export const MOVED_OUT = ["It went to live with a raccoon! Any button says sorry."];
 export const CAME_BACK = ["You said sorry. It came back, with the raccoon's TV!"];

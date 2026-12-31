@@ -14,6 +14,9 @@ badger lives in Netlify Database (Postgres), and it's the same one for everyone.
 | Up | Clean up its messes, or pay it a compliment |
 | Down | A surprise |
 
+Each button has a tile beside it on the screen, placed for a Tufty 2350. A, B and C show the
+need they fill up, a `!` means it needs doing, and a tile lights up when its button is pressed.
+
 - It gets hungry, bored, tired and messy with time, whether or not anyone is looking.
 - The grade in the corner is how well it's being looked after. Neglecting any one thing
   drags it down. The press that earns an A gets a special screen.
@@ -51,6 +54,7 @@ curl -X POST https://<site>.netlify.app/api/screen \
 - `src/pet.mjs` - the rules of the game
 - `art/` - the badger's pictures, and the script that turns them into `src/scenes.mjs`.
   They were made once with OpenAI's image generator; the site itself doesn't use any AI
+- `src/icons.mjs` - the little pictures for the buttons
 - `src/jokes.mjs` - everything the badger can do and say. Add a line here to add a joke
 - `src/state.mjs` - Netlify Database access (`@netlify/database`)
 - `netlify/database/migrations/` - SQL migrations; Netlify applies them on each deploy

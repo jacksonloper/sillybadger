@@ -134,6 +134,13 @@ test("surprises turn up on other buttons, but don't hide anything important", ()
   assert.notEqual(press(pet({ doing: "gold" }), "b", T, always).doing, "gold");
 });
 
+test("only the press that caused it lights up a button", () => {
+  const p = press(pet(), "b", T, noSurprise);
+  assert.equal(p.pressed, "b");
+  assert.equal(catchUp(p, T).pressed, null);
+  assert.notDeepEqual(renderScreen(p, T), renderScreen(catchUp(p, T), T));
+});
+
 test("a badger from before there were surprises still works", () => {
   const { found, isNew, ...old } = pet({ doing: "eat", doneAt: T + 1000, hat: "crown" });
   assert.ok(renderScreen(catchUp(old, T), T).length > 2000);

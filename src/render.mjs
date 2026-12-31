@@ -2,6 +2,7 @@ import { inflateSync } from "node:zlib";
 import { encodePng } from "./png.mjs";
 import { glyph, GLYPH_W, GLYPH_H } from "./font.mjs";
 import { grade, scene, SURPRISE_COUNT } from "./pet.mjs";
+import { COLOURS as ICON_COLOURS, ICONS } from "./icons.mjs";
 import { COLOURS, SCENES, SCENE_W } from "./scenes.mjs";
 
 export const WIDTH = 320;
@@ -9,11 +10,10 @@ export const HEIGHT = 240;
 
 const BG = [16, 18, 24];
 const TEXT = [235, 238, 245];
-const DIM = [130, 138, 155];
 const LIT = [255, 176, 32];
 const RED = [214, 60, 60];
-const GREEN = [84, 190, 100];
-const BAR_H = 26;
+const TILE = [44, 46, 60];
+const SCENE_TOP = 10; // how much of the top of the scenes to leave out
 
 class Canvas {
   constructor() {
@@ -29,12 +29,22 @@ class Canvas {
       }
     }
   }
-  /** One of the pictures in scenes.mjs, at twice its size. */
-  scene(name, top) {
+  /** One of the pictures in scenes.mjs, at twice its size, without the first `left` pixels. */
+  scene(name, left) {
     const data = inflateSync(Buffer.from(SCENES[name] ?? SCENES.content, "base64"));
     data.subarray(COLOURS * 3).forEach((colour, i) => {
-      const rgb = data.subarray(colour * 3, colour * 3 + 3);
-      this.rect((i % SCENE_W) * 2, top + Math.floor(i / SCENE_W) * 2, 2, 2, rgb);
+      const x = (i % SCENE_W) * 2 - left;
+      const y = Math.floor(i / SCENE_W) * 2 - SCENE_TOP;
+      if (x < 0 || x >= SIDE_X || y < 0 || y >= SCENE_BOTTOM) return;
+      this.rect(x, y, 2, 2, data.subarray(colour * 3, colour * 3 + 3));
+    });
+  }
+  /** One of the pictures in icons.mjs, at twice its size. */
+  icon(name, left, top) {
+    ICONS[name].forEach((row, y) => {
+      [...row].forEach((letter, x) => {
+        if (letter !== ".") this.rect(left + x * 2, top + y * 2, 2, 2, ICON_COLOURS[letter]);
+      });
     });
   }
   text(str, x, y, scale, color) {
@@ -66,7 +76,7 @@ function renderGradeA() {
   return encodePng(WIDTH, HEIGHT, cv.px);
 }
 
-const TEXT_COLS = 26;
+const TEXT_COLS = 21;
 export const TEXT_ROWS = 3;
 
 /** Split text into lines of at most `width` characters. */
@@ -80,36 +90,98 @@ export function wrap(text, width = TEXT_COLS) {
   return lines;
 }
 
-/** Draw the screen: the pet's needs, the pet, what just happened, and the buttons. */
+// Where the Tufty's buttons are beside its screen, measured from photos. A, B and C are
+// underneath, and Up and Down are to the right.
+const BUTTON_X = { a: 57, b: 157, c: 257 };
+const BUTTON_Y = { up: 64, down: 164 };
+const TILE_W = 96;
+const TILES_TOP = 186;
+const SIDE_X = 256; // the tiles for Up and Down go to the right of this
+const SCENE_BOTTOM = 134;
+const SCENE_LEFT = { football: 64, kite: 64, gone: 64 }; // where to crop from, if not the middle
+
+/** What each button does at the moment, in words and pictures. */
+function buttonTiles(pet) {
+  const tiles = {
+    a: { word: "Feed", icon: "pizza", colour: [255, 160, 64], need: "food" },
+    b: { word: "Play", icon: "ball", colour: [110, 214, 110], need: "fun" },
+    c: { word: "Sleep", icon: "moon", colour: [120, 172, 255], need: "rest" },
+    up: pet.messes
+      ? { word: "Tidy", icon: "broom", colour: LIT, alert: true }
+      : { word: "Hug", icon: "heart", colour: [255, 120, 130] },
+    down: { word: "Wow!", icon: "gift", colour: [255, 140, 200] },
+  };
+  if (pet.gone) for (const tile of Object.values(tiles)) Object.assign(tile, { word: "Hug", icon: "heart", alert: false });
+  return tiles;
+}
+
+/** A tile's background. It's filled in if its button was just pressed. */
+function drawTile(cv, x, y, w, h, colour, pressed) {
+  cv.rect(x, y, w, h, colour);
+  if (!pressed) cv.rect(x + 2, y + 2, w - 4, h - 4, TILE);
+}
+
+function drawAlert(cv, x, y) {
+  cv.rect(x, y, 14, 18, RED);
+  cv.text("!", x + 2, y + 2, 2, TEXT);
+}
+
+/** A, B and C: what it does, and the need it fills up. */
+function drawNeedTile(cv, cx, tile, level, pressed, gone) {
+  const x = cx - TILE_W / 2;
+  drawTile(cv, x, TILES_TOP, TILE_W, HEIGHT - TILES_TOP, tile.colour, pressed);
+  const w = 24 + 5 + textWidth(tile.word, 2);
+  cv.icon(tile.icon, Math.round(cx - w / 2), TILES_TOP + 4);
+  cv.text(tile.word, Math.round(cx - w / 2) + 29, TILES_TOP + 10, 2, pressed ? BG : TEXT);
+  cv.rect(x + 6, TILES_TOP + 31, TILE_W - 12, 12, BG);
+  cv.rect(x + 8, TILES_TOP + 33, Math.round((TILE_W - 16) * level / 100), 8, level < 25 ? RED : tile.colour);
+  for (let i = 0; i < 4; i++) cv.rect(cx - 6 + i * 2, HEIGHT - 9 + i * 2, 12 - i * 4, 2, pressed ? BG : tile.colour);
+  if (level < 25 && !gone) drawAlert(cv, x, TILES_TOP);
+}
+
+/** Up and Down: what it does, with the picture level with the button. */
+function drawSideTile(cv, y, cy, tile, pressed) {
+  const x = SIDE_X + 2;
+  const w = WIDTH - x;
+  drawTile(cv, x, y, w, 56, tile.colour, pressed);
+  const iconFirst = cy < y + 28;
+  cv.icon(tile.icon, x + 16, iconFirst ? y + 7 : y + 26);
+  cv.text(tile.word, Math.round(x + (w - textWidth(tile.word, 2)) / 2), iconFirst ? y + 36 : y + 7, 2, pressed ? BG : TEXT);
+  for (let i = 0; i < 4; i++) cv.rect(WIDTH - 11 + i * 2, cy - 6 + i * 2, 2, 12 - i * 4, pressed ? BG : tile.colour);
+  if (tile.alert) drawAlert(cv, x, y);
+}
+
+/** Draw the screen: the pet, what just happened, and a tile beside each button. */
 export function renderScreen(pet, now) {
   if (pet.gotAnA) return renderGradeA();
   const cv = new Canvas();
   cv.rect(0, 0, WIDTH, HEIGHT, BG);
-  ["food", "fun", "rest"].forEach((need, i) => {
-    const x = 8 + i * 86;
-    const level = pet.gone ? 0 : pet[need];
-    cv.text(need, x, 4, 1, TEXT);
-    cv.rect(x, 14, 76, 7, DIM);
-    cv.rect(x, 14, Math.round(76 * level / 100), 7, level < 25 ? RED : level < 50 ? LIT : GREEN);
-  });
-  cv.text(pet.gone ? "?" : grade(pet), 290, 3, 3, LIT);
 
-  cv.scene(scene(pet, now), BAR_H);
+  const name = scene(pet, now);
+  cv.scene(name, SCENE_LEFT[name] ?? (WIDTH - SIDE_X) / 2);
   const day = `Day ${Math.floor((now - pet.born) / 86400000) + 1}`;
-  cv.rect(0, BAR_H, textWidth(day, 2) + 14, 24, BG);
-  cv.text(day, 8, 31, 2, TEXT);
+  cv.rect(0, 0, textWidth(day, 2) + 10, 20, BG);
+  cv.text(day, 5, 3, 2, TEXT);
 
   if (pet.isNew && now < pet.doneAt) {
     const count = pet.found.length;
     const banner = count === SURPRISE_COUNT ? `You found all ${count}!` : `New! ${count} of ${SURPRISE_COUNT}`;
     const w = textWidth(banner, 2) + 12;
-    cv.rect(WIDTH - w, 158, w, 22, LIT);
-    cv.text(banner, WIDTH - w + 6, 162, 2, BG);
+    cv.rect(SIDE_X - w, SCENE_BOTTOM - 22, w, 22, LIT);
+    cv.text(banner, SIDE_X - w + 6, SCENE_BOTTOM - 18, 2, BG);
   }
 
   const lines = wrap(pet.text).slice(0, TEXT_ROWS);
-  const top = 207 - lines.length * 8;
-  lines.forEach((line, i) => cv.textCentered(line, WIDTH / 2, top + i * 16, 2, TEXT));
-  cv.textCentered("A feed  B play  C nap  Up clean  Down ???", WIDTH / 2, 232, 1, DIM);
+  const top = (SCENE_BOTTOM + TILES_TOP) / 2 - lines.length * 8;
+  lines.forEach((line, i) => cv.textCentered(line, SIDE_X / 2, top + i * 16, 2, TEXT));
+
+  cv.textCentered(pet.gone ? "?" : grade(pet), (SIDE_X + WIDTH) / 2 + 1, 3, 4, LIT);
+  const tiles = buttonTiles(pet);
+  for (const [button, cx] of Object.entries(BUTTON_X)) {
+    const level = pet.gone ? 0 : pet[tiles[button].need];
+    drawNeedTile(cv, cx, tiles[button], level, pet.pressed === button, pet.gone);
+  }
+  drawSideTile(cv, 42, BUTTON_Y.up, tiles.up, pet.pressed === "up");
+  drawSideTile(cv, 128, BUTTON_Y.down, tiles.down, pet.pressed === "down");
   return encodePng(WIDTH, HEIGHT, cv.px);
 }
