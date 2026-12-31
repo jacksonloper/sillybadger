@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as jokes from "../src/jokes.mjs";
 import { catchUp, grade, isAsleep, nap, newPet, press, scene, SURPRISE_COUNT } from "../src/pet.mjs";
-import { renderScreen, TEXT_ROWS, wrap } from "../src/render.mjs";
+import { createHandler, createPrizesHandler } from "../src/handler.mjs";
+import { decodePng, encodePng } from "../src/png.mjs";
+import { readPicture, shrink, tidyName } from "../src/prize.mjs";
+import { PRIZE_H, PRIZE_W, renderScreen, TEXT_ROWS, wrap } from "../src/render.mjs";
 import { SCENES } from "../src/scenes.mjs";
 
 const HOUR = 60 * 60 * 1000;
@@ -156,4 +159,76 @@ test("a nap counts down to the rest it promised", () => {
   const again = press(halfway, "c", T + 10000, noSurprise); // changes nothing
   assert.equal(again.napUntil, napping.napUntil);
   assert.ok(Math.abs(catchUp(again, T + 20000).rest - 65) < 0.001);
+});
+
+test("a prize is only won while it's well, and one at a time", () => {
+  const always = () => 0;
+  const well = pet({ food: 90, fun: 90, rest: 90, hadAnA: true });
+  const won = press(well, "up", T, always);
+  assert.ok(won.wonPrize && !catchUp(won, T).wonPrize);
+  assert.ok(!press(won, "up", T + 1000, always).wonPrize); // that one is still being made
+  assert.ok(press(won, "up", T + HOUR / 6, always).wonPrize); // it never turned up
+  assert.ok(!press(well, "up", T, noSurprise).wonPrize);
+  assert.ok(!press(pet({ food: 30, fun: 30, rest: 30 }), "up", T, always).wonPrize);
+  assert.ok(!press(well, "up", T + 73 * HOUR, always).wonPrize);
+  assert.ok(!press(pet({ ...well, rest: 50 }), "c", T, always).wonPrize);
+});
+
+test("a prize waits for the next press that finds it awake", () => {
+  const prize = { id: 7, name: "Golden Sock Trophy", number: 3 };
+  const waiting = pet({ prizeWaiting: prize });
+  const asleep = press(waiting, "c", T, noSurprise);
+  assert.deepEqual(asleep.prizeWaiting, prize);
+  const shown = press(waiting, "a", T, () => 0);
+  assert.equal(scene(shown, T), "prize");
+  assert.ok(shown.text.includes(prize.name) && !shown.prizeWaiting && !shown.isNew && !shown.wonPrize);
+  assert.ok(shown.food > waiting.food); // the press still counts
+  const picture = Buffer.alloc(PRIZE_W * PRIZE_H * 3, 200);
+  assert.notDeepEqual(renderScreen(shown, T, picture), renderScreen(shown, T, null));
+  assert.ok(renderScreen(shown, T, Buffer.alloc(5)).length > 2000);
+  assert.notEqual(scene(shown, T + HOUR), "prize");
+});
+
+test("a prize's name has to fit on the screen", () => {
+  assert.equal(tidyName(" Best Burp Medal! "), "Best Burp Medal");
+  assert.equal(tidyName("Señor’s  Cup"), "Seor's Cup");
+  assert.equal(tidyName("The Extraordinarily Magnificent Trophy Of Everlasting Wiggles"), null);
+  assert.equal(tidyName("Supercalifragilisticexpialidocious"), null);
+  assert.equal(tidyName(""), null);
+  assert.equal(tidyName(5), null);
+});
+
+test("pictures of any shape are read and shrunk to fit", () => {
+  const big = { width: 400, height: 300, rgb: Buffer.alloc(400 * 300 * 3, 90) };
+  big.rgb.fill(250, 0, 400 * 20 * 3); // a stripe along the top, which gets cropped off
+  const read = readPicture(encodePng(big.width, big.height, big.rgb));
+  assert.deepEqual(read, big);
+  const small = shrink(read);
+  assert.equal(small.length, PRIZE_W * PRIZE_H * 3);
+  assert.ok(small.every((value) => value === 90));
+  assert.throws(() => decodePng(Buffer.alloc(64)));
+});
+
+test("the press that wins a prize has it made, and the cabinet shows them", async () => {
+  let made = 0;
+  let waited = 0;
+  const picture = Buffer.alloc(PRIZE_W * PRIZE_H * 3, 7);
+  const store = {
+    pressButton: async () => pet({ wonPrize: made === 0 }),
+    makePrize: async () => { made++; },
+    listPrizes: async () => [{ id: 1, name: "Best Burp Medal", wonAt: "2026-01-01T00:00:00.000Z" }],
+    getPrizePicture: async (id) => (id === 1 ? picture : null),
+  };
+  const post = () => new Request("http://x/api/screen", { method: "POST", body: '{"id":1,"button":"a"}' });
+  const context = { waitUntil: () => waited++ };
+  assert.equal((await createHandler(store)(post(), context)).status, 200);
+  assert.equal((await createHandler(store)(post(), context)).status, 200);
+  assert.deepEqual([made, waited], [1, 1]);
+
+  const cabinet = createPrizesHandler(store);
+  assert.equal((await (await cabinet(new Request("http://x/api/prizes"))).json())[0].name, "Best Burp Medal");
+  const res = await cabinet(new Request("http://x/api/prizes?id=1"));
+  assert.deepEqual(decodePng(Buffer.from(await res.arrayBuffer())).rgb, picture);
+  assert.equal((await cabinet(new Request("http://x/api/prizes?id=2"))).status, 404);
+  assert.equal((await cabinet(new Request("http://x/api/prizes?id=1;drop"))).status, 404);
 });

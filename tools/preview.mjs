@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { EVENTS, FOODS, GAMES, OUTFITS, RARE } from "../src/jokes.mjs";
 import { catchUp, newPet, press } from "../src/pet.mjs";
-import { renderScreen } from "../src/render.mjs";
+import { PRIZE_H, PRIZE_W, renderScreen } from "../src/render.mjs";
 
 const HOUR = 60 * 60 * 1000;
 const now = Date.now();
@@ -20,9 +20,12 @@ screens["earned an A"] = [{ ...pet, gotAnA: true }, now];
 for (const [doing, lines] of Object.entries({ ...FOODS, ...GAMES, ...OUTFITS, ...EVENTS, ...RARE })) {
   for (const text of lines) screens[`${doing}: ${text}`] = [{ ...pet, doing, doneAt: now + 1, text }, now];
 }
+const prize = { id: 1, name: "Golden Sock Trophy", number: 12 };
+const stripes = Buffer.from({ length: PRIZE_W * PRIZE_H * 3 }, (_, i) => (Math.floor(i / 3) % PRIZE_W < 80 ? 60 : 180)); // real ones are in the database
+screens["found a prize"] = [press({ ...pet, prizeWaiting: prize }, "up", now, noSurprise), now, stripes];
 
-const figures = Object.entries(screens).map(([title, [state, time]]) => {
-  const png = renderScreen(state, time).toString("base64");
+const figures = Object.entries(screens).map(([title, [state, time, picture]]) => {
+  const png = renderScreen(state, time, picture).toString("base64");
   return `<figure><img src="data:image/png;base64,${png}"><figcaption>${title}</figcaption></figure>`;
 });
 const style = "body{display:flex;flex-wrap:wrap;font:14px sans-serif}figure{margin:8px;width:320px}";

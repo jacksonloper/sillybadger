@@ -26,6 +26,13 @@ GET https://sillybadger.netlify.app/api/screen?id=badger-01
 
 Returns the current screen and changes nothing.
 
+## Prizes
+
+Now and then the badger wins a prize, which a later press shows on the screen. A person can see all of them at https://sillybadger.netlify.app/prizes. An app doesn't have to do anything about prizes.
+
+- GET https://sillybadger.netlify.app/api/prizes returns them as JSON, oldest first: `[{ "id": 1, "name": "Yawning Igloo", "wonAt": "2026-01-01T12:00:00.000Z" }]`.
+- GET https://sillybadger.netlify.app/api/prizes?id=1 returns that prize's picture as a 160x77 PNG, or a 404 if there is no such prize.
+
 ## Keep the screen fresh
 
 The badger's needs change with time, and other devices can press buttons, so a screen goes stale. An app showing the screen should:

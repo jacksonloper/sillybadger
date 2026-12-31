@@ -24,6 +24,10 @@ During a nap SLEEP stays lit, and the faint part of its meter shows where it's f
 - Surprises sometimes happen when pressing A, B or Up too. There are 19 to find
   between all the devices, and one is very rare.
 - If nobody presses anything for 3 days, it moves in with a raccoon.
+- While its grade is A or B, each press has a 1 in 20 chance of winning it a prize, like a
+  Yawning Igloo or a Running Ice Cream. An AI invents the prize and draws the badger with it,
+  which takes about 15 seconds, so it's the next press that finds it. Every prize it has won
+  is in the cabinet at `/prizes`.
 
 ## API
 
@@ -47,14 +51,20 @@ curl -X POST https://<site>.netlify.app/api/screen \
   -d '{"id":"badger-01","button":"up"}' -o screen.png
 ```
 
+`GET /api/prizes` returns the prizes as JSON, oldest first: `[{ "id": 1, "name": "Yawning Igloo",
+"wonAt": "..." }]`. `GET /api/prizes?id=1` returns that prize's picture, a 160x77 PNG.
+
 ## Layout
 
 - `netlify/functions/screen.mjs` - the function, served at `/api/screen`
+- `netlify/functions/prizes.mjs` - the prizes, served at `/api/prizes`
+- `public/prizes.html` - the prize cabinet, served at `/prizes`
+- `src/prize.mjs` - invents a prize and its picture, with Google's Gemini models
 - `public/llms.txt` - API instructions for LLMs, served at `/llms.txt`; keep it in step with the API
 - `src/handler.mjs` - request validation
 - `src/pet.mjs` - the rules of the game
 - `art/` - the badger's pictures, and the script that turns them into `src/scenes.mjs`.
-  They were made once with OpenAI's image generator; the site itself doesn't use any AI
+  They were made once with OpenAI's image generator. Only prizes are made while it runs
 - `tools/` - scripts for working on it, not used by the site
 - `src/icons.mjs` - the little pictures for the buttons
 - `src/jokes.mjs` - everything the badger can do and say. Add a line here to add a joke
@@ -72,8 +82,9 @@ curl -X POST https://<site>.netlify.app/api/screen \
    If the deploy does not create one, go to **Data & Storage > Database** in the
    project, choose **Create a database manually**, and redeploy.
 
-There is nothing to configure by hand: no connection string, no environment
-variables.
+There is no connection string to configure. The one environment variable is for prizes:
+set `AISTUDIO_KEY` to a Google AI Studio API key, available to functions. Without it
+everything else works, and the badger never wins anything.
 
 ## Local development
 
@@ -98,4 +109,7 @@ is a scratch Postgres database (they recreate its tables).
 
 - To add a joke, add a line to `src/jokes.mjs`. The tests check that it fits.
 - To add a picture, see `art/PROMPTS.md`.
+- Prize names and pictures are whatever the AI makes of the instructions in `src/prize.mjs`.
+  To change what prizes are like, change those. To take a prize out of the cabinet, delete
+  its row from the `prizes` table.
 - Keep players' names off the screen. The site is public, with no login.

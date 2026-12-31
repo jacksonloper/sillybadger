@@ -14,6 +14,8 @@ const LIT = [255, 176, 32];
 const RED = [214, 60, 60];
 const TILE = [44, 46, 60];
 const FILLING = [52, 74, 116];
+export const PRIZE_W = SCENE_W; // prize pictures are the same size as the scenes
+export const PRIZE_H = 77;
 const SCENE_TOP = 10; // how much of the top of the scenes to leave out
 
 class Canvas {
@@ -39,6 +41,14 @@ class Canvas {
       if (x < 0 || x >= SIDE_X || y < 0 || y >= SCENE_BOTTOM) return;
       this.rect(x, y, 2, 2, data.subarray(colour * 3, colour * 3 + 3));
     });
+  }
+  /** A prize's picture (RGB, PRIZE_W x PRIZE_H), drawn like a scene. */
+  prize(rgb, left) {
+    for (let i = 0; i < PRIZE_W * PRIZE_H; i++) {
+      const x = (i % PRIZE_W) * 2 - left;
+      const y = Math.floor(i / PRIZE_W) * 2 - SCENE_TOP;
+      if (x >= 0 && x < SIDE_X && y >= 0 && y < SCENE_BOTTOM) this.rect(x, y, 2, 2, rgb.subarray(i * 3, i * 3 + 3));
+    }
   }
   /** One of the pictures in icons.mjs, at twice its size. */
   icon(name, left, top) {
@@ -77,7 +87,7 @@ function renderGradeA() {
   return encodePng(WIDTH, HEIGHT, cv.px);
 }
 
-const TEXT_COLS = 21;
+export const TEXT_COLS = 21;
 export const TEXT_ROWS = 3;
 
 /** Split text into lines of at most `width` characters. */
@@ -163,14 +173,19 @@ function drawBanner(cv, text, colour) {
   cv.text(text, SIDE_X - w + 6, SCENE_BOTTOM - 18, 2, BG);
 }
 
-/** Draw the screen: the pet, what just happened, and a tile beside each button. */
-export function renderScreen(pet, now) {
+/**
+ * Draw the screen: the pet, what just happened, and a tile beside each button. While it's
+ * showing off a prize, `prizePicture` is that prize's picture.
+ */
+export function renderScreen(pet, now, prizePicture) {
   if (pet.gotAnA) return renderGradeA();
   const cv = new Canvas();
   cv.rect(0, 0, WIDTH, HEIGHT, BG);
 
   const name = scene(pet, now);
-  cv.scene(name, SCENE_LEFT[name] ?? (WIDTH - SIDE_X) / 2);
+  const showsPrize = name === "prize" && prizePicture?.length === PRIZE_W * PRIZE_H * 3;
+  if (showsPrize) cv.prize(prizePicture, (WIDTH - SIDE_X) / 2);
+  else cv.scene(name, SCENE_LEFT[name] ?? (WIDTH - SIDE_X) / 2);
   const day = `Day ${Math.floor((now - pet.born) / 86400000) + 1}`;
   cv.rect(0, 0, textWidth(day, 2) + 10, 20, BG);
   cv.text(day, 5, 3, 2, TEXT);
@@ -180,6 +195,8 @@ export function renderScreen(pet, now) {
     const banner = count === SURPRISE_COUNT ? `You found all ${count}!` : `New! ${count} of ${SURPRISE_COUNT}`;
     drawBanner(cv, banner, LIT);
   }
+
+  if (name === "prize" && pet.prize?.number) drawBanner(cv, `Prize ${pet.prize.number}!`, LIT);
 
   const sleep = isAsleep(pet, now) && !pet.gone ? nap(pet, now) : null;
   if (sleep) drawBanner(cv, `Wakes in ${sleep.seconds} sec`, [120, 172, 255]);

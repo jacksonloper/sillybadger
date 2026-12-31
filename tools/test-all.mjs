@@ -14,7 +14,8 @@ const port = await new Promise((resolve) => {
 });
 const databaseDir = mkdtempSync(join(tmpdir(), "sillybadger-"));
 const login = { user: "test", password: "test" }; // only for this temporary database
-const pg = new EmbeddedPostgres({ databaseDir, port, ...login, persistent: false, onLog() {}, onError() {} });
+const asRoot = process.getuid?.() === 0; // Postgres won't run as root, so it gets a user of its own
+const pg = new EmbeddedPostgres({ databaseDir, port, ...login, persistent: false, createPostgresUser: asRoot, onLog() {}, onError() {} });
 try {
   await pg.initialise();
   await pg.start();

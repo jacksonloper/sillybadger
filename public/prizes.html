@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The badger's prizes</title>
+<style>
+  body { margin: 0; padding: 24px 16px 48px; background: #101218; color: #ebeef5; font: 18px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  h1 { margin: 0 0 4px; font-size: 28px; color: #ffb020; text-align: center; text-wrap: balance; }
+  #count { margin: 0 0 24px; text-align: center; }
+  #prizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto; padding: 0; list-style: none; }
+  li { background: #2c2e3c; border: 2px solid #ffb020; }
+  img { display: block; width: 100%; height: auto; aspect-ratio: 160 / 77; image-rendering: pixelated; }
+  h2 { margin: 10px 12px 0; font-size: 18px; overflow-wrap: anywhere; }
+  time { display: block; margin: 2px 12px 10px; font-size: 14px; opacity: 0.7; }
+</style>
+<h1>The badger's prizes</h1>
+<p id="count">Opening the cabinet...</p>
+<ul id="prizes"></ul>
+<script>
+  const count = document.getElementById("count");
+  fetch("/api/prizes")
+    .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
+    .then((prizes) => {
+      count.textContent = prizes.length === 0 ? "None yet. Look after it well, and it might win one!"
+        : prizes.length === 1 ? "It has won 1 prize." : `It has won ${prizes.length} prizes.`;
+      const list = document.getElementById("prizes");
+      prizes.reverse().forEach((prize, i) => {
+        const item = document.createElement("li");
+        const picture = document.createElement("img");
+        picture.src = `/api/prizes?id=${prize.id}`;
+        picture.alt = `The badger with its ${prize.name}`;
+        picture.loading = "lazy";
+        const name = document.createElement("h2");
+        name.textContent = `${prizes.length - i}. ${prize.name}`;
+        const when = document.createElement("time");
+        when.dateTime = prize.wonAt;
+        when.textContent = `Won on ${new Date(prize.wonAt).toLocaleDateString(undefined, { dateStyle: "long" })}`;
+        item.append(picture, name, when);
+        list.append(item);
+      });
+    })
+    .catch(() => { count.textContent = "The cabinet is stuck. Try again in a minute."; });
+</script>
+</html>

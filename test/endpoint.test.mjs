@@ -13,7 +13,7 @@ const MIGRATIONS = new URL("../netlify/database/migrations/", import.meta.url);
 test.before(async () => {
   if (skip) return;
   const { pool } = await import("../src/state.mjs");
-  await pool().query("DROP TABLE IF EXISTS devices, pet");
+  await pool().query("DROP TABLE IF EXISTS devices, pet, prizes");
   for (const file of (await readdir(MIGRATIONS)).sort()) {
     await pool().query(await readFile(new URL(file, MIGRATIONS), "utf8"));
   }
@@ -60,6 +60,28 @@ test("rejects bad input", { skip }, async () => {
   assert.equal((await post({ button: "a" })).status, 400);
   assert.equal((await post({ id: "x" })).status, 400);
   assert.equal((await post({ id: "x", button: "left" })).status, 400);
+});
+
+test("a prize is kept, and the next press finds it", { skip }, async () => {
+  const { getPet, getPrizePicture, listPrizes, makePrize } = await import("../src/state.mjs");
+  const picture = Buffer.alloc(160 * 77 * 3, 9);
+  const invent = async (key, taken) => ({ name: `Prize after ${taken.length}`, picture });
+  assert.equal(await makePrize(invent, ""), null); // no key, no prizes
+  await makePrize(invent, "a key");
+  const prize = await makePrize(invent, "a key");
+  assert.deepEqual([prize.name, prize.number], ["Prize after 1", 2]);
+  assert.deepEqual((await listPrizes()).map((each) => each.name), ["Prize after 0", "Prize after 1"]);
+  assert.deepEqual(await getPrizePicture(prize.id), picture);
+  assert.equal(await getPrizePicture(999), null);
+
+  assert.deepEqual((await getPet()).prizeWaiting, prize);
+  await post({ id: "one", button: "up" });
+  const pet = await getPet();
+  assert.ok(pet.text.includes("Prize after 1") && !pet.prizeWaiting);
+  const shown = await (await import("../netlify/functions/screen.mjs")).default(new Request("http://localhost/api/screen?id=one"));
+  assert.equal(shown.status, 200);
+  const { default: cabinet } = await import("../netlify/functions/prizes.mjs");
+  assert.equal((await (await cabinet(new Request("http://localhost/api/prizes"))).json()).length, 2);
 });
 
 test.after(async () => {

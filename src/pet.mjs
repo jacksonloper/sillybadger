@@ -16,6 +16,8 @@ const LOSS_PER_HOUR = { food: 2, fun: 2.5, rest: 1.5 };
 
 const SURPRISE_CHANCE = 1 / 6; // when feeding, playing or being nice. Down always gets one
 const RARE_CHANCE = 1 / 25; // of a surprise being a rare one
+const PRIZE_CHANCE = 1 / 20; // of a press winning a prize, while it's being looked after well
+const PRIZE_WAIT = 5 * 60 * 1000; // how long a prize may take to make before another can be won
 
 const clamp = (n) => Math.max(0, Math.min(100, n));
 const pick = (list, random) => list[Math.floor(random() * list.length)];
@@ -42,6 +44,7 @@ export function catchUp(pet, now) {
     found: pet.found ?? [],
     pressed: null, // like gotAnA
     gotAnA: false, // only shown to whoever pressed the button
+    wonPrize: false, // only true for the press that won it, so it's only made once
   };
   for (const need in LOSS_PER_HOUR) next[need] = clamp(pet[need] - LOSS_PER_HOUR[need] * hours);
   const rested = clamp(pet.rest + (napped / NAP) * NAP_REST);
@@ -62,11 +65,13 @@ export function nap(pet, now) {
   return { seconds: Math.ceil(left / 1000), rest: clamp(pet.rest + (left / NAP) * NAP_REST) };
 }
 
+export const prizeText = (name) => `It won a prize! ${name}`;
+
 /** Which picture in scenes.mjs shows how it's doing. The most urgent thing wins. */
 export function scene(pet, now) {
   if (pet.gone) return "gone";
   if (isAsleep(pet, now)) return "asleep";
-  if (now < pet.doneAt) return pet.doing;
+  if (now < pet.doneAt) return pet.doing; // "prize" isn't in scenes.mjs: its picture is in the database
   if (pet.food < 25) return "hungry";
   if (pet.rest < 15) return "tired";
   if (pet.messes) return "messy";
@@ -158,5 +163,16 @@ export function press(before, button, now, random = Math.random) {
   pet.hadAnA = isAnA;
   const wentWell = now < pet.doneAt || button === "up"; // not too full or too sleepy
   if (canSurprise && wentWell && !pet.gotAnA && random() < SURPRISE_CHANCE) surprise();
+
+  // Prizes are made by src/prize.mjs, which takes a while. A press wins one, and a later
+  // press finds it waiting. `prize` is { id, name, number }.
+  const awake = !pet.gone && !isAsleep(pet, now);
+  if (pet.prizeWaiting && awake && !pet.gotAnA) {
+    Object.assign(pet, { prize: pet.prizeWaiting, prizeWaiting: null, doing: "prize", doneAt: now + BUSY, isNew: false });
+    pet.text = prizeText(pet.prize.name);
+  } else if (awake && grade(pet) <= "B" && !pet.prizeWaiting && !(now - pet.prizeAsked < PRIZE_WAIT) && random() < PRIZE_CHANCE) {
+    pet.prizeAsked = now;
+    pet.wonPrize = true;
+  }
   return pet;
 }
