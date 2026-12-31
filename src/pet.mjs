@@ -1,7 +1,8 @@
 // The rules of the game: one badger, looked after by every device. No drawing or
 // storage here. Times are in milliseconds.
 import {
-  BEDTIMES, COMPLIMENTS, DREAMS, EVENTS, FOODS, GAMES, OUTFITS, RARE, SURPRISES, TIDIED, TOO_FULL, WAKE_UPS,
+  BEDTIMES, CAME_BACK, COMPLIMENTS, DREAMS, EVENTS, FOODS, GAMES, MOVED_IN, MOVED_OUT, NOT_SLEEPY, OUTFITS, RARE,
+  SURPRISES, TIDIED, TOO_FULL, TOO_SLEEPY, WAKE_UPS,
 } from "./jokes.mjs";
 
 const HOUR = 60 * 60 * 1000;
@@ -18,13 +19,12 @@ const RARE_CHANCE = 1 / 25; // of a surprise being a rare one
 
 const clamp = (n) => Math.max(0, Math.min(100, n));
 const pick = (list, random) => list[Math.floor(random() * list.length)];
-const name = (id) => id.replace(/[^A-Za-z0-9-]/g, "").slice(0, 10) || "Someone";
 
 export function newPet(now) {
   return {
     born: now, seen: now, food: 55, fun: 50, rest: 70, messes: 0, messAt: now, napUntil: 0, hat: "none",
     doing: null, doneAt: 0, found: [], isNew: false,
-    text: "A badger moved in! It's yours to look after.", hadAnA: false, gotAnA: false,
+    text: MOVED_IN[0], hadAnA: false, gotAnA: false,
   };
 }
 
@@ -46,7 +46,7 @@ export function catchUp(pet, now) {
   const rested = clamp(pet.rest + (napped / NAP) * NAP_REST);
   next.rest = clamp(rested - LOSS_PER_HOUR.rest * (hours - napped / HOUR));
   next.hadAnA = pet.hadAnA && grade(next) === "A";
-  if (next.gone) next.text = "It went to live with a raccoon! Press a button to say sorry.";
+  if (next.gone) next.text = MOVED_OUT[0];
   return next;
 }
 
@@ -75,20 +75,20 @@ export function grade(pet) {
 }
 
 /** The pet after a device presses a button. */
-export function press(before, id, button, now, random = Math.random) {
+export function press(before, button, now, random = Math.random) {
   now = Math.max(now, before.seen); // another press may have got in first
   const pet = catchUp(before, now);
-  const who = name(id);
+  const last = before.doing;
   const add = (need, amount) => (pet[need] = clamp(pet[need] + amount));
-  const say = (lines) => (pet.text = pick(lines, random).replace(/\bWHO\b/g, who));
+  const say = (lines) => (pet.text = pick(lines, random));
   /** Do one of these things for a while, but not the same as last time. */
   const start = (things) => {
-    pet.doing = pick(Object.keys(things).filter((thing) => thing !== pet.doing), random);
+    pet.doing = pick(Object.keys(things).filter((thing) => thing !== pet.doing && thing !== last), random);
     pet.doneAt = now + BUSY;
     say(things[pet.doing]);
   };
   const surprise = () => {
-    const rare = random() < RARE_CHANCE && !(pet.doing in RARE);
+    const rare = random() < RARE_CHANCE && !(last in RARE);
     start(rare ? RARE : { ...OUTFITS, ...EVENTS });
     if (pet.doing in OUTFITS) pet.hat = pet.doing;
     pet.isNew = !pet.found.includes(pet.doing);
@@ -100,7 +100,7 @@ export function press(before, id, button, now, random = Math.random) {
 
   if (pet.gone) {
     Object.assign(pet, { gone: false, food: 50, fun: 50, rest: 50, messes: 0, messAt: now, napUntil: 0 });
-    pet.text = `${who} said sorry. It came back, with the raccoon's TV!`;
+    say(CAME_BACK);
   } else if (isAsleep(pet, now)) {
     if (button === "c") {
       say(DREAMS);
@@ -119,7 +119,7 @@ export function press(before, id, button, now, random = Math.random) {
     add("food", 30);
   } else if (button === "b") {
     if (pet.rest < 15) {
-      pet.text = `Too sleepy to play. It fell over on ${who}!`;
+      say(TOO_SLEEPY);
     } else {
       add("fun", 25);
       add("rest", -8);
@@ -128,7 +128,7 @@ export function press(before, id, button, now, random = Math.random) {
     }
   } else if (button === "c") {
     if (pet.rest > 90) {
-      pet.text = `${who} said bedtime. It said NO!`;
+      say(NOT_SLEEPY);
     } else {
       pet.napUntil = now + NAP;
       say(BEDTIMES);
@@ -148,6 +148,7 @@ export function press(before, id, button, now, random = Math.random) {
   const isAnA = grade(pet) === "A";
   pet.gotAnA = isAnA && !pet.hadAnA;
   pet.hadAnA = isAnA;
-  if (canSurprise && !pet.gotAnA && random() < SURPRISE_CHANCE) surprise();
+  const wentWell = now < pet.doneAt || button === "up"; // not too full or too sleepy
+  if (canSurprise && wentWell && !pet.gotAnA && random() < SURPRISE_CHANCE) surprise();
   return pet;
 }

@@ -60,7 +60,7 @@ function textWidth(str, scale) {
 function renderGradeA() {
   const cv = new Canvas();
   cv.rect(0, 0, WIDTH, HEIGHT, BG);
-  cv.textCentered("Hoy gets", WIDTH / 2, 20, 5, TEXT);
+  cv.textCentered("You get", WIDTH / 2, 20, 5, TEXT);
   cv.textCentered("a grade of", WIDTH / 2, 66, 5, TEXT);
   cv.textCentered("A", WIDTH / 2, 116, 15, LIT);
   return encodePng(WIDTH, HEIGHT, cv.px);

@@ -22,10 +22,10 @@ export async function getPet(now = Date.now()) {
 }
 
 /** Do what a button does, and return the pet afterwards. */
-export async function pressButton(id, button, now = Date.now()) {
+export async function pressButton(button, now = Date.now()) {
   for (let attempt = 0; attempt < 10; attempt++) {
     const row = await load();
-    const state = press(row?.state ?? newPet(now), id, button, now);
+    const state = press(row?.state ?? newPet(now), button, now);
     const json = JSON.stringify(state);
     // Only save if nobody else pressed something meanwhile. Otherwise start again from theirs.
     const saved = row

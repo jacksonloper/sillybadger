@@ -16,7 +16,7 @@ badger lives in Netlify Database (Postgres), and it's the same one for everyone.
 
 - It gets hungry, bored, tired and messy with time, whether or not anyone is looking.
 - The grade in the corner is how well it's being looked after. Neglecting any one thing
-  drags it down. Whoever presses the button that earns an A finds out that Hoy got the credit.
+  drags it down. The press that earns an A gets a special screen.
 - Surprises sometimes happen when pressing A, B or Up too. There are 19 to find
   between all the devices, and one is very rare.
 - If nobody presses anything for 3 days, it moves in with a raccoon.
@@ -29,8 +29,7 @@ badger lives in Netlify Database (Postgres), and it's the same one for everyone.
 { "id": "badger-01", "button": "up" }
 ```
 
-- `id` (required): string of 1-64 characters, or a number. Its first 10 unaccented letters,
-  numbers and dashes are shown on every device as who pressed the button.
+- `id` (required): string of 1-64 characters, or a number. It's never shown or stored.
 - `button` (required): one of `"a"`, `"b"`, `"c"`, `"up"`, `"down"`.
 
 The response is a 320x240 `image/png` of the badger after that press. Bad input gets a 400 with a

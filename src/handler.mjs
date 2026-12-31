@@ -46,6 +46,6 @@ export function createHandler(store) {
       return error(400, '"button" must be one of "a", "b", "c", "up", "down"');
     }
 
-    return png(await store.pressButton(id, button));
+    return png(await store.pressButton(button));
   };
 }

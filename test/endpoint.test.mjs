@@ -2,6 +2,7 @@
 //   NETLIFY_DB_URL=postgres://user:pass@localhost:5432/db npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { BEDTIMES, WAKE_UPS } from "../src/jokes.mjs";
 import { inflateSync } from "node:zlib";
 import { readdir, readFile } from "node:fs/promises";
 
@@ -30,7 +31,7 @@ const post = async (body) => {
 
 test("returns a 320x240 PNG, and every device sees the same pet", { skip }, async () => {
   const { getPet } = await import("../src/state.mjs");
-  const res = await post({ id: "hoy", button: "c" });
+  const res = await post({ id: "one", button: "c" });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("content-type"), "image/png");
   const png = Buffer.from(await res.arrayBuffer());
@@ -40,9 +41,9 @@ test("returns a 320x240 PNG, and every device sees the same pet", { skip }, asyn
   const idatLen = png.readUInt32BE(33);
   assert.equal(inflateSync(png.subarray(41, 41 + idatLen)).length, (320 * 3 + 1) * 240);
 
-  assert.match((await getPet()).text, /^hoy (tucked|read|sang)/);
-  await post({ id: "matt", button: "UP" });
-  assert.match((await getPet()).text, /^matt woke it up/);
+  assert.ok(BEDTIMES.includes((await getPet()).text));
+  await post({ id: "two", button: "UP" });
+  assert.ok(WAKE_UPS.includes((await getPet()).text));
 });
 
 test("presses at the same moment all count", { skip }, async () => {

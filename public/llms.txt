@@ -10,10 +10,10 @@ Send a JSON body, one request per button press:
 
     { "id": "badger-01", "button": "up" }
 
-- `id` (required): a string of 1-64 characters, or a number. Its first 10 unaccented letters, numbers and dashes are shown on every device as who pressed the button.
+- `id` (required): a string of 1-64 characters, or a number. It is never shown or stored.
 - `button` (required): exactly one of "a" (feed), "b" (play), "c" (nap), "up" (clean or compliment) or "down" (a surprise).
 
-Response: HTTP 200 with `Content-Type: image/png`. The body is a 320x240 PNG (8-bit RGB), not JSON. It shows the badger, its needs, its grade and what just happened. The press that earns an A gets a screen that says "Hoy gets a grade of A" instead.
+Response: HTTP 200 with `Content-Type: image/png`. The body is a 320x240 PNG (8-bit RGB), not JSON. It shows the badger, its needs, its grade and what just happened. The press that earns an A gets a screen that says "You get a grade of A" instead.
 
 Example:
 
