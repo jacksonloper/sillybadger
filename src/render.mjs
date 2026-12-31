@@ -182,7 +182,7 @@ export function renderScreen(pet, now) {
   }
 
   const sleep = isAsleep(pet, now) && !pet.gone ? nap(pet, now) : null;
-  if (sleep) drawBanner(cv, `Wakes in ${sleep.minutes} min`, [120, 172, 255]);
+  if (sleep) drawBanner(cv, `Wakes in ${sleep.seconds} sec`, [120, 172, 255]);
 
   const lines = wrap(pet.text).slice(0, TEXT_ROWS);
   const top = (SCENE_BOTTOM + TILES_TOP) / 2 - lines.length * 8;

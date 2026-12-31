@@ -10,7 +10,7 @@ badger lives in Netlify Database (Postgres), and it's the same one for everyone.
 | --- | --- |
 | A | Feed it |
 | B | Play a game. This makes it tired and hungry |
-| C | Put it down for a 10 minute nap. Any other button wakes it, which is rude |
+| C | Put it down for a 20 second nap. Any other button wakes it, which is rude |
 | Up | Clean up its messes, or pay it a compliment |
 | Down | A surprise |
 

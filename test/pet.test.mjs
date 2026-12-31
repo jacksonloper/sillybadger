@@ -149,11 +149,11 @@ test("a badger from before there were surprises still works", () => {
 
 test("a nap counts down to the rest it promised", () => {
   const napping = press(pet({ rest: 20 }), "c", T, noSurprise);
-  assert.deepEqual(nap(napping, T), { minutes: 10, rest: 65 });
-  const halfway = catchUp(napping, T + HOUR / 12);
-  assert.equal(nap(halfway, T + HOUR / 12).minutes, 5);
-  assert.ok(Math.abs(nap(halfway, T + HOUR / 12).rest - 65) < 0.001);
-  const again = press(halfway, "c", T + HOUR / 12, noSurprise); // changes nothing
+  assert.deepEqual(nap(napping, T), { seconds: 20, rest: 65 });
+  const halfway = catchUp(napping, T + 10000);
+  assert.equal(nap(halfway, T + 10000).seconds, 10);
+  assert.ok(Math.abs(nap(halfway, T + 10000).rest - 65) < 0.001);
+  const again = press(halfway, "c", T + 10000, noSurprise); // changes nothing
   assert.equal(again.napUntil, napping.napUntil);
-  assert.ok(Math.abs(catchUp(again, T + HOUR / 6).rest - 65) < 0.001);
+  assert.ok(Math.abs(catchUp(again, T + 20000).rest - 65) < 0.001);
 });

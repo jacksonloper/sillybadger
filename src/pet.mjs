@@ -6,7 +6,7 @@ import {
 } from "./jokes.mjs";
 
 const HOUR = 60 * 60 * 1000;
-const NAP = 10 * 60 * 1000;
+const NAP = 20 * 1000; // short, so a small child can wait for it
 const NAP_REST = 45; // gained over a whole nap
 const GONE_AFTER = 72 * HOUR; // without a press before it moves out
 const MESS_EVERY = 8 * HOUR;
@@ -59,7 +59,7 @@ export const isAsleep = (pet, now) => now < pet.napUntil;
 /** While it's asleep: how long is left, and how rested it will be if it's left alone. */
 export function nap(pet, now) {
   const left = pet.napUntil - now;
-  return { minutes: Math.ceil(left / 60000), rest: clamp(pet.rest + (left / NAP) * NAP_REST) };
+  return { seconds: Math.ceil(left / 1000), rest: clamp(pet.rest + (left / NAP) * NAP_REST) };
 }
 
 /** Which picture in scenes.mjs shows how it's doing. The most urgent thing wins. */
