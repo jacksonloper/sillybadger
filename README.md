@@ -28,6 +28,7 @@ curl -X POST https://<site>.netlify.app/api/screen \
 ## Layout
 
 - `netlify/functions/screen.mjs` - the function, served at `/api/screen`
+- `public/llms.txt` - API instructions for LLMs, served at `/llms.txt`; keep it in step with the API
 - `src/handler.mjs` - request validation
 - `src/state.mjs` - Netlify Database access (`@netlify/database`)
 - `netlify/database/migrations/` - SQL migrations; Netlify applies them on each deploy
