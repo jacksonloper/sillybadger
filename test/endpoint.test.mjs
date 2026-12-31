@@ -1,10 +1,18 @@
-// Integration test. Needs a Postgres to talk to:
+// Integration test. Needs a scratch Postgres database (it recreates the devices table):
 //   NETLIFY_DB_URL=postgres://user:pass@localhost:5432/db npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inflateSync } from "node:zlib";
+import { readFile } from "node:fs/promises";
 
 const skip = !process.env.NETLIFY_DB_URL && "NETLIFY_DB_URL is not set";
+
+test.before(async () => {
+  if (skip) return;
+  const { pool } = await import("../src/state.mjs");
+  const migration = await readFile(new URL("../netlify/database/migrations/0001_create_devices.sql", import.meta.url), "utf8");
+  await pool().query(`DROP TABLE IF EXISTS devices; ${migration}`);
+});
 
 const post = async (body) => {
   const { default: handler } = await import("../netlify/functions/screen.mjs");
@@ -20,7 +28,7 @@ test("returns a 320x240 PNG and tracks presses per id", { skip }, async () => {
   const { getState } = await import("../src/state.mjs");
   const id = `test-${Date.now()}`;
 
-  const res = await post({ id, a: "down" });
+  const res = await post({ id, button: "a" });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("content-type"), "image/png");
   const png = Buffer.from(await res.arrayBuffer());
@@ -30,17 +38,18 @@ test("returns a 320x240 PNG and tracks presses per id", { skip }, async () => {
   const idatLen = png.readUInt32BE(33);
   assert.equal(inflateSync(png.subarray(41, 41 + idatLen)).length, (320 * 3 + 1) * 240);
 
-  await post({ id, a: "down" }); // still held: not a new press
-  await post({ id, a: "up", b: "down" });
-  await post({ id, a: "down", c: "up" });
-  assert.deepEqual(await getState(id), { id, a: true, b: true, c: false, a_count: 2, b_count: 1, c_count: 0 });
-  assert.equal((await getState(`${id}-other`)).a_count, 0);
+  for (const button of ["a", "up", "up", "DOWN", "c"]) await post({ id, button });
+  assert.deepEqual(await getState(id), {
+    id, last_button: "c", a_count: 2, b_count: 0, c_count: 1, up_count: 2, down_count: 1,
+  });
+  assert.equal((await getState(`${id}-other`)).last_button, null);
 });
 
 test("rejects bad input", { skip }, async () => {
   assert.equal((await post("not json")).status, 400);
-  assert.equal((await post({ a: "down" })).status, 400);
-  assert.equal((await post({ id: "x", b: "sideways" })).status, 400);
+  assert.equal((await post({ button: "a" })).status, 400);
+  assert.equal((await post({ id: "x" })).status, 400);
+  assert.equal((await post({ id: "x", button: "left" })).status, 400);
 });
 
 test.after(async () => {

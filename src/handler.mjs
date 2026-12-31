@@ -1,6 +1,6 @@
 import { renderScreen } from "./render.mjs";
 
-const BUTTONS = ["a", "b", "c"];
+export const BUTTONS = ["a", "b", "c", "up", "down"];
 
 function error(status, message) {
   return Response.json({ error: message }, { status });
@@ -12,25 +12,13 @@ function parseId(value) {
   return value;
 }
 
-/** "down" / "up" (or true / false) -> true / false; missing -> null; anything else -> undefined. */
-function parseButton(value) {
-  if (value === undefined || value === null) return null;
-  if (value === true || value === false) return value;
-  if (typeof value === "string") {
-    const v = value.toLowerCase();
-    if (v === "down") return true;
-    if (v === "up") return false;
-  }
-  return undefined;
-}
-
 function png(state) {
   return new Response(renderScreen(state), {
     headers: { "content-type": "image/png", "cache-control": "no-store" },
   });
 }
 
-/** Build the request handler around a state store ({ getState, applyButtons }). */
+/** Build the request handler around a state store ({ getState, pressButton }). */
 export function createHandler(store) {
   return async function handler(req) {
     if (req.method === "GET") {
@@ -53,13 +41,11 @@ export function createHandler(store) {
     const id = parseId(body.id);
     if (!id) return error(400, '"id" must be a string of 1-64 characters (or a number)');
 
-    const buttons = {};
-    for (const key of BUTTONS) {
-      const parsed = parseButton(body[key]);
-      if (parsed === undefined) return error(400, `"${key}" must be "up" or "down"`);
-      buttons[key] = parsed;
+    const button = typeof body.button === "string" ? body.button.toLowerCase() : null;
+    if (!BUTTONS.includes(button)) {
+      return error(400, '"button" must be one of "a", "b", "c", "up", "down"');
     }
 
-    return png(await store.applyButtons(id, buttons));
+    return png(await store.pressButton(id, button));
   };
 }

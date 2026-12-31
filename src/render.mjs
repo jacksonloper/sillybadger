@@ -8,8 +8,8 @@ const BG = [16, 18, 24];
 const BAR = [38, 44, 58];
 const TEXT = [235, 238, 245];
 const DIM = [130, 138, 155];
-const UP = [52, 60, 78];
-const DOWN = [255, 176, 32];
+const IDLE = [52, 60, 78];
+const LIT = [255, 176, 32];
 const DARK = [16, 18, 24];
 
 class Canvas {
@@ -48,7 +48,8 @@ function textWidth(str, scale) {
 
 /**
  * Draw the screen for one device.
- * state: { id, a, b, c, a_count, b_count, c_count } - a/b/c are true when the button is down.
+ * state: { id, last_button, a_count, b_count, c_count, up_count, down_count }
+ * The most recently pressed button is highlighted.
  */
 export function renderScreen(state) {
   const cv = new Canvas();
@@ -59,19 +60,20 @@ export function renderScreen(state) {
   if (id.length > 21) id = [...id.slice(0, 20), "."];
   cv.text(`ID: ${id.join("")}`, 10, 10, 2, TEXT);
 
-  const boxW = 92;
-  const gap = 11;
-  const left = (WIDTH - (boxW * 3 + gap * 2)) / 2;
-  ["a", "b", "c"].forEach((key, i) => {
-    const down = Boolean(state[key]);
-    const x = left + i * (boxW + gap);
-    const cx = x + boxW / 2;
-    cv.rect(x, 50, boxW, 130, down ? DOWN : UP);
-    cv.textCentered(key, cx, 64, 8, down ? DARK : TEXT);
-    cv.textCentered(down ? "DOWN" : "UP", cx, 140, 3, down ? DARK : DIM);
-    cv.textCentered("PRESSES", cx, 192, 1, DIM);
-    cv.textCentered(String(state[`${key}_count`] ?? 0), cx, 206, 3, TEXT);
-  });
+  const box = (key, x, y, w, h) => {
+    const lit = state.last_button === key;
+    const cx = Math.round(x + w / 2);
+    cv.rect(x, y, w, h, lit ? LIT : IDLE);
+    cv.textCentered(key, cx, y + 12, 5, lit ? DARK : TEXT);
+    cv.textCentered(String(state[`${key}_count`] ?? 0), cx, y + 58, 3, lit ? DARK : DIM);
+  };
+
+  const m = 11; // margin and gap
+  const h = 88;
+  const w3 = (WIDTH - m * 4) / 3;
+  ["a", "b", "c"].forEach((key, i) => box(key, m + i * (w3 + m), 44, w3, h));
+  const w2 = (WIDTH - m * 3) / 2; // 143.5: boxes land on whole pixels below
+  ["up", "down"].forEach((key, i) => box(key, m + i * Math.ceil(w2 + m), 44 + h + m, Math.floor(w2), h));
 
   return encodePng(WIDTH, HEIGHT, cv.px);
 }

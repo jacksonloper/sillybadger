@@ -1,46 +1,63 @@
 # sillybadger
 
 A Netlify function that takes button states for a device and returns its
-320x240 screen as a PNG. Per-device state lives in Netlify DB (Postgres).
+320x240 screen as a PNG. Per-device state lives in Netlify Database (Postgres).
 
 ## API
 
-`POST /api/screen` with a JSON body:
+`POST /api/screen` with a JSON body, once per button press:
 
 ```json
-{ "id": "badger-01", "a": "down", "b": "up", "c": "up" }
+{ "id": "badger-01", "button": "up" }
 ```
 
 - `id` (required): string of 1-64 characters, or a number. Each id has its own state.
-- `a`, `b`, `c` (optional): `"up"` or `"down"` (`false` / `true` also work).
-  A button left out keeps its stored state.
+- `button` (required): one of `"a"`, `"b"`, `"c"`, `"up"`, `"down"`.
 
-The response is a 320x240 `image/png` showing each button's state and how many
-times it has been pressed (an up -> down change counts as one press). Bad input
-gets a 400 with a JSON `{ "error": ... }` body.
+The response is a 320x240 `image/png` showing how many times each button has
+been pressed, with the most recent one highlighted. Bad input gets a 400 with a
+JSON `{ "error": ... }` body.
 
 `GET /api/screen?id=badger-01` returns the current screen without changing anything.
 
 ```sh
 curl -X POST https://<site>.netlify.app/api/screen \
-  -d '{"id":"badger-01","a":"down"}' -o screen.png
+  -d '{"id":"badger-01","button":"up"}' -o screen.png
 ```
 
 ## Layout
 
 - `netlify/functions/screen.mjs` - the function, served at `/api/screen`
 - `src/handler.mjs` - request validation
-- `src/state.mjs` - Netlify DB access (`@netlify/db`); creates the `devices` table on first use
+- `src/state.mjs` - Netlify Database access (`@netlify/database`)
+- `netlify/database/migrations/` - SQL migrations; Netlify applies them on each deploy
 - `src/render.mjs`, `src/font.mjs`, `src/png.mjs` - drawing and PNG encoding, no native dependencies
 
 ## Deploy
 
-Link the repo to a Netlify site and enable Netlify DB for it. The function reads
-the connection string from `NETLIFY_DB_URL`, which Netlify sets.
+1. In Netlify, add a new project and import this GitHub repo, deploying the
+   `main` branch. No build command is needed; `netlify.toml` sets the rest.
+2. Deploy. Because the project depends on `@netlify/database`, Netlify
+   provisions a database, applies the migrations in
+   `netlify/database/migrations/` and sets `NETLIFY_DB_URL` for the function.
+   If the deploy does not create one, go to **Data & Storage > Database** in the
+   project, choose **Create a database manually**, and redeploy.
+
+There is nothing to configure by hand: no connection string, no environment
+variables.
+
+## Local development
+
+Needs Node 22.13+ and Netlify CLI 26+ (`npm install -g netlify-cli`).
+
+```sh
+netlify dev                           # serves the function with a local database
+netlify database migrations apply     # in another terminal, first time only
+```
 
 ## Test
 
-The tests need a Postgres database:
+The tests need a scratch Postgres database (they recreate the `devices` table):
 
 ```sh
 NETLIFY_DB_URL=postgres://user:pass@localhost:5432/db npm test
