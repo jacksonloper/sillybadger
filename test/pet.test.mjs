@@ -25,6 +25,13 @@ test("looking doesn't change how fast time passes", () => {
   assert.ok(Math.abs(looked.food - once.food) < 0.001);
 });
 
+test("a nap is worth the same whenever anyone looks", () => {
+  const napping = press(pet(), "x", "c", T);
+  const once = catchUp(napping, T + 24 * HOUR);
+  const twice = catchUp(catchUp(napping, T + HOUR / 6), T + 24 * HOUR);
+  assert.ok(Math.abs(once.rest - twice.rest) < 0.001);
+});
+
 test("a nap lasts until it's over or someone is rude", () => {
   const napping = press(pet(), "x", "c", T);
   assert.ok(isAsleep(napping, T + 1000) && !isAsleep(napping, T + HOUR));
@@ -54,6 +61,11 @@ test("an A takes every kind of care, and is announced once, to whoever earned it
   assert.ok(p.gotAnA && grade(p) === "A");
   assert.ok(!catchUp(p, later).gotAnA);
   assert.ok(!press(p, "matt", "up", later, () => 0).gotAnA);
+  const hungry = catchUp(p, later + 8 * HOUR);
+  assert.notEqual(grade(hungry), "A");
+  p = hungry;
+  for (const button of ["up", "a", "b", "b"]) p = press(p, "x", button, later + 8 * HOUR, () => 0);
+  assert.ok(p.hadAnA); // so it was announced again
 });
 
 test("a press that arrives late can't turn back time", () => {

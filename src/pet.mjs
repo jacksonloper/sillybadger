@@ -53,7 +53,9 @@ export function catchUp(pet, now) {
     gotAnA: false, // only shown to whoever pressed the button
   };
   for (const need in LOSS_PER_HOUR) next[need] = clamp(pet[need] - LOSS_PER_HOUR[need] * hours);
-  next.rest = clamp(next.rest + (napped / NAP) * NAP_REST);
+  const rested = clamp(pet.rest + (napped / NAP) * NAP_REST);
+  next.rest = clamp(rested - LOSS_PER_HOUR.rest * (hours - napped / HOUR));
+  next.hadAnA = pet.hadAnA && grade(next) === "A";
   if (next.gone) next.text = "It moved in with a raccoon. Press any button to say sorry.";
   return next;
 }
