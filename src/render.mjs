@@ -1,16 +1,19 @@
+import { inflateSync } from "node:zlib";
 import { encodePng } from "./png.mjs";
 import { glyph, GLYPH_W, GLYPH_H } from "./font.mjs";
+import { grade, scene } from "./pet.mjs";
+import { PALETTE, SCENES, SCENE_W } from "./scenes.mjs";
 
 export const WIDTH = 320;
 export const HEIGHT = 240;
 
 const BG = [16, 18, 24];
-const BAR = [38, 44, 58];
 const TEXT = [235, 238, 245];
 const DIM = [130, 138, 155];
-const IDLE = [52, 60, 78];
 const LIT = [255, 176, 32];
-const DARK = [16, 18, 24];
+const RED = [214, 60, 60];
+const GREEN = [84, 190, 100];
+const BAR_H = 26;
 
 class Canvas {
   constructor() {
@@ -25,6 +28,13 @@ class Canvas {
         this.px[i + 2] = b;
       }
     }
+  }
+  /** One of the pictures in scenes.mjs, at twice its size. */
+  scene(name, top) {
+    const pixels = inflateSync(Buffer.from(SCENES[name], "base64"));
+    pixels.forEach((colour, i) => {
+      this.rect((i % SCENE_W) * 2, top + Math.floor(i / SCENE_W) * 2, 2, 2, PALETTE[colour]);
+    });
   }
   text(str, x, y, scale, color) {
     for (const ch of str) {
@@ -55,37 +65,40 @@ function renderGradeA() {
   return encodePng(WIDTH, HEIGHT, cv.px);
 }
 
-/**
- * Draw the screen for one device.
- * state: { id, last_button, a_count, b_count, c_count, up_count, down_count }
- * After "a", that's a message. Otherwise it's the press counts, with the most
- * recently pressed button highlighted.
- */
-export function renderScreen(state) {
-  if (state.last_button === "a") return renderGradeA();
+const TEXT_COLS = 26;
+export const TEXT_ROWS = 3;
 
+/** Split text into lines of at most `width` characters. */
+export function wrap(text, width = TEXT_COLS) {
+  const lines = [""];
+  for (const word of text.split(" ")) {
+    const line = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+    if (line.length <= width) lines[lines.length - 1] = line;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+/** Draw the screen: the pet's needs, the pet, what just happened, and the buttons. */
+export function renderScreen(pet, now) {
+  if (pet.gotAnA) return renderGradeA();
   const cv = new Canvas();
   cv.rect(0, 0, WIDTH, HEIGHT, BG);
+  ["food", "fun", "rest"].forEach((need, i) => {
+    const x = 8 + i * 86;
+    const level = pet.gone ? 0 : pet[need];
+    cv.text(need, x, 4, 1, TEXT);
+    cv.rect(x, 14, 76, 7, DIM);
+    cv.rect(x, 14, Math.round(76 * level / 100), 7, level < 25 ? RED : level < 50 ? LIT : GREEN);
+  });
+  cv.text(pet.gone ? "?" : grade(pet), 290, 3, 3, LIT);
 
-  cv.rect(0, 0, WIDTH, 34, BAR);
-  let id = [...String(state.id)];
-  if (id.length > 21) id = [...id.slice(0, 20), "."];
-  cv.text(`ID: ${id.join("")}`, 10, 10, 2, TEXT);
+  cv.scene(scene(pet, now), BAR_H);
+  cv.text(`Day ${Math.floor((now - pet.born) / 86400000) + 1}`, 8, 34, 2, TEXT);
 
-  const box = (key, x, y, w, h) => {
-    const lit = state.last_button === key;
-    const cx = Math.round(x + w / 2);
-    cv.rect(x, y, w, h, lit ? LIT : IDLE);
-    cv.textCentered(key, cx, y + 12, 5, lit ? DARK : TEXT);
-    cv.textCentered(String(state[`${key}_count`] ?? 0), cx, y + 58, 3, lit ? DARK : DIM);
-  };
-
-  const m = 11; // margin and gap
-  const h = 88;
-  const w3 = (WIDTH - m * 4) / 3;
-  ["a", "b", "c"].forEach((key, i) => box(key, m + i * (w3 + m), 44, w3, h));
-  const w2 = (WIDTH - m * 3) / 2; // 143.5: boxes land on whole pixels below
-  ["up", "down"].forEach((key, i) => box(key, m + i * Math.ceil(w2 + m), 44 + h + m, Math.floor(w2), h));
-
+  const lines = wrap(pet.text).slice(0, TEXT_ROWS);
+  const top = 207 - lines.length * 8;
+  lines.forEach((line, i) => cv.textCentered(line, WIDTH / 2, top + i * 16, 2, TEXT));
+  cv.textCentered("A feed  B play  C nap  Up clean  Down ???", WIDTH / 2, 232, 1, DIM);
   return encodePng(WIDTH, HEIGHT, cv.px);
 }

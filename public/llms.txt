@@ -1,6 +1,6 @@
 # sillybadger
 
-> An HTTP endpoint for a small device with five buttons (a, b, c, up, down) and a 320x240 screen. Report a button press and get back the device's screen as a PNG. State is kept per device id.
+> An HTTP endpoint for small devices with five buttons (a, b, c, up, down) and a 320x240 screen. They all look after the same pet badger. Report a button press and get back the screen as a PNG.
 
 ## Report a button press
 
@@ -10,10 +10,10 @@ Send a JSON body, one request per button press:
 
     { "id": "badger-01", "button": "up" }
 
-- `id` (required): a string of 1-64 characters, or a number. Each id has its own independent state. Any id works; a new one starts with all counts at zero.
-- `button` (required): exactly one of "a", "b", "c", "up", "down".
+- `id` (required): a string of 1-64 characters, or a number. Its first 10 unaccented letters, numbers and dashes are shown on every device as who pressed the button.
+- `button` (required): exactly one of "a" (feed), "b" (play), "c" (nap), "up" (clean or compliment) or "down" (a surprise).
 
-Response: HTTP 200 with `Content-Type: image/png`. The body is a 320x240 PNG (8-bit RGB), not JSON. If the most recent button was "a", it says "Hoy gets a grade of A". Otherwise it shows the id, a press count for each of the five buttons, and highlights the button that was pressed most recently.
+Response: HTTP 200 with `Content-Type: image/png`. The body is a 320x240 PNG (8-bit RGB), not JSON. It shows the badger, its needs, its grade and what just happened. The press that earns an A gets a screen that says "Hoy gets a grade of A" instead.
 
 Example:
 
@@ -24,7 +24,7 @@ Example:
 
 GET https://sillybadger.netlify.app/api/screen?id=badger-01
 
-Returns the same 320x240 PNG for that id and changes nothing.
+Returns the current screen and changes nothing. The badger's needs change with time, and other devices can press buttons, so it's worth asking again now and then.
 
 ## Errors
 
@@ -36,5 +36,5 @@ Errors are JSON: `{ "error": "<message>" }`.
 ## Notes
 
 - Every POST counts as one press. Do not retry a request that succeeded.
-- There is no authentication. Anyone who knows an id can press its buttons, so pick an id that is hard to guess if that matters.
+- There is no authentication. Anyone can press buttons under any id.
 - Responses are not cacheable (`Cache-Control: no-store`).

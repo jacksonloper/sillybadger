@@ -12,19 +12,19 @@ function parseId(value) {
   return value;
 }
 
-function png(state) {
-  return new Response(renderScreen(state), {
+function png(pet) {
+  return new Response(renderScreen(pet, Date.now()), {
     headers: { "content-type": "image/png", "cache-control": "no-store" },
   });
 }
 
-/** Build the request handler around a state store ({ getState, pressButton }). */
+/** Build the request handler around a state store ({ getPet, pressButton }). */
 export function createHandler(store) {
   return async function handler(req) {
     if (req.method === "GET") {
       const id = parseId(new URL(req.url).searchParams.get("id"));
       if (!id) return error(400, '"id" query parameter is required (1-64 characters)');
-      return png(await store.getState(id));
+      return png(await store.getPet());
     }
     if (req.method !== "POST") return error(405, "use POST with a JSON body");
 
