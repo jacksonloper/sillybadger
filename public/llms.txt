@@ -10,8 +10,8 @@ Send a JSON body, one request per button press:
 
     { "id": "badger-01", "button": "up" }
 
-- `id` (required): a string of 1-64 characters, or a number. It is never shown or stored.
-- `button` (required): exactly one of "a" (feed), "b" (play), "c" (nap), "up" (clean or compliment) or "down" (a surprise).
+- `id` (required): a string of 1-64 characters, or a number. A device must send the same id in every request, GET or POST, because which screen it gets can depend on what it pressed before. It is never shown, and only a hash of it is stored.
+- `button` (required): exactly one of "a" (feed), "b" (play), "c" (nap), "up" (clean or compliment) or "down" (open the prize screens).
 
 Response: HTTP 200 with `Content-Type: image/png`. The body is a 320x240 PNG (8-bit RGB), not JSON. It shows the badger, its needs, its grade and what just happened. The press that earns an A gets a screen that says "You get a grade of A" instead.
 
@@ -24,11 +24,11 @@ Example:
 
 GET https://sillybadger.netlify.app/api/screen?id=badger-01
 
-Returns the current screen and changes nothing.
+Returns the current screen for that device and changes nothing.
 
 ## Prizes
 
-Now and then the badger wins a prize, which a later press shows on the screen. A person can see all of them at https://sillybadger.netlify.app/prizes. An app doesn't have to do anything about prizes.
+The "down" button opens the prize screens on the device that pressed it, where the badger can get a new prize and its prizes can be looked through. While a device is in them, its buttons do what that screen's labels say, and GET returns that screen. Keep sending presses and refreshing as usual. A person can see all of them at https://sillybadger.netlify.app/prizes. An app doesn't have to do anything about prizes.
 
 - GET https://sillybadger.netlify.app/api/prizes returns them as JSON, oldest first: `[{ "id": 1, "name": "Yawning Igloo", "wonAt": "2026-01-01T12:00:00.000Z" }]`.
 - GET https://sillybadger.netlify.app/api/prizes?id=1 returns that prize's picture as a 160x77 PNG, or a 404 if there is no such prize.

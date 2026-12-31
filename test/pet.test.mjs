@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as jokes from "../src/jokes.mjs";
-import { catchUp, grade, isAsleep, nap, newPet, press, scene, SURPRISE_COUNT } from "../src/pet.mjs";
+import { askForPrize, catchUp, grade, isAsleep, nap, newPet, press, scene, SURPRISE_COUNT } from "../src/pet.mjs";
+import { pressInFlow } from "../src/flow.mjs";
 import { createHandler, createPrizesHandler } from "../src/handler.mjs";
 import { decodePng, encodePng } from "../src/png.mjs";
 import { readPicture, shrink, tidyName } from "../src/prize.mjs";
-import { PRIZE_H, PRIZE_W, renderScreen, TEXT_ROWS, wrap } from "../src/render.mjs";
+import { PRIZE_H, PRIZE_W, renderFlow, renderScreen, TEXT_ROWS, wrap } from "../src/render.mjs";
 import { SCENES } from "../src/scenes.mjs";
 
 const HOUR = 60 * 60 * 1000;
@@ -231,4 +232,108 @@ test("the press that wins a prize has it made, and the cabinet shows them", asyn
   assert.deepEqual(decodePng(Buffer.from(await res.arrayBuffer())).rgb, picture);
   assert.equal((await cabinet(new Request("http://x/api/prizes?id=2"))).status, 404);
   assert.equal((await cabinet(new Request("http://x/api/prizes?id=1;drop"))).status, 404);
+});
+
+test("asking for a prize works when it's well, and not too often", () => {
+  const well = pet({ food: 90, fun: 90, rest: 90 });
+  const asked = askForPrize(well, T);
+  assert.deepEqual([asked.answer, asked.pet.prizeAsked], ["ok", T]);
+  assert.equal(askForPrize(asked.pet, T + 30000).answer, "making");
+  assert.deepEqual(askForPrize(asked.pet, T + 120000), { pet: catchUp(asked.pet, T + 120000), answer: "soon", minutes: 3 });
+  assert.equal(askForPrize(asked.pet, T + 6 * 60000).answer, "ok");
+  assert.equal(askForPrize(pet({ food: 30, fun: 30, rest: 30 }), T).answer, "unwell");
+  assert.equal(askForPrize(well, T + 80 * HOUR).answer, "unwell");
+  const prize = { id: 4, name: "Flying Bike", number: 2 };
+  assert.deepEqual(askForPrize(pet({ prizeWaiting: prize }), T).prize, prize);
+});
+
+/** A pretend state.mjs, and a device going through the prize screens with it. */
+function prizeScreens({ prizes = [], answer = "ok" } = {}) {
+  const picture = Buffer.alloc(PRIZE_W * PRIZE_H * 3, 7);
+  const made = { started: 0, taken: [], pressed: [] };
+  let flow = null;
+  const store = {
+    prizes,
+    getPet: async () => pet(),
+    pressButton: async (button) => (made.pressed.push(button), pet()),
+    makePrize: async () => { made.started++; },
+    askForPrize: async () => ({ answer, minutes: 4, prize: { id: 30, number: 3 } }),
+    takePrize: async (id) => { made.taken.push(id); },
+    countPrizes: async () => prizes.length,
+    getPrize: async (number) => (prizes[number - 1] ? { id: number * 10, name: prizes[number - 1], picture } : null),
+    getFlow: async () => flow,
+    setFlow: async (id, next) => { flow = next; },
+  };
+  const handler = createHandler(store);
+  const press = async (button) => {
+    const res = await handler(new Request("http://x/api/screen", { method: "POST", body: JSON.stringify({ id: 1, button }) }), { waitUntil() {} });
+    assert.equal(res.status, 200);
+    assert.equal(Buffer.from(await res.arrayBuffer()).readUInt32BE(16), 320);
+    assert.equal((await handler(new Request("http://x/api/screen?id=1"))).status, 200);
+    return flow;
+  };
+  return { press, made, store };
+}
+
+test("Down opens the prize screens, which have their own buttons", async () => {
+  const { press, made } = prizeScreens({ prizes: ["Flying Bike", "Asleep Donut", "Yawning Igloo"] });
+  assert.deepEqual(await press("down"), { mode: "menu" });
+  assert.deepEqual(await press("b"), { mode: "look", number: 3 }); // the newest first
+  assert.equal((await press("up")).number, 2);
+  assert.equal((await press("up")).number, 1);
+  assert.equal((await press("up")).number, 3);
+  assert.equal((await press("down")).number, 1);
+  assert.equal((await press("a")).mode, "menu");
+  assert.equal(await press("c"), null);
+  assert.deepEqual(made.pressed, []); // none of that was done to the badger
+
+  await press("a");
+  await press("down");
+  assert.equal(await press("down"), null); // twice is a surprise, as Down always used to be
+  assert.deepEqual(made.pressed, ["a", "down"]);
+  await press("down");
+  await press("b");
+  assert.equal(await press("c"), null);
+  assert.deepEqual(made.pressed, ["a", "down"]);
+});
+
+test("a new prize is waited for, and opened with any button", async () => {
+  const { press, made, store } = prizeScreens({ prizes: ["Flying Bike"] });
+  await press("down");
+  const waiting = await press("a");
+  assert.deepEqual([waiting.mode, waiting.had, made.started], ["wait", 1, 1]);
+  assert.match((await press("b")).note, /Nearly/);
+  store.prizes.push("Asleep Donut");
+  assert.deepEqual(await press("up"), { mode: "look", number: 2, isNew: true });
+  assert.deepEqual(made.taken, [20]);
+  assert.deepEqual(made.pressed, []);
+
+  const lost = { mode: "wait", asked: T, had: 5 };
+  assert.match((await pressInFlow(store, lost, "a", T + 120000)).flow.note, /lost/);
+});
+
+test("the prize screens say why there's no new prize", async () => {
+  for (const [answer, says] of [["unwell", /A or B/], ["soon", /4 min/], ["none", /No new prizes/]]) {
+    const { press, made } = prizeScreens({ answer });
+    await press("down");
+    const flow = await press("a");
+    assert.equal(flow.mode, "menu");
+    assert.match(flow.note, says);
+    assert.ok(wrap(flow.note).length <= TEXT_ROWS && made.started === 0);
+    assert.match((await press("b")).note, /No prizes yet/);
+  }
+  const { press, made } = prizeScreens({ answer: "ready", prizes: ["a", "b", "c"] });
+  await press("down");
+  assert.deepEqual(await press("a"), { mode: "look", number: 3, isNew: true }); // one was already waiting
+  assert.deepEqual([made.taken, made.started], [[30], 0]);
+  assert.ok(renderFlow({ mode: "wait" }).length > 1000);
+});
+
+test("Down still wakes it and says sorry, without opening anything", async () => {
+  for (const state of [pet({ napUntil: Date.now() + 60000 }), pet({ gone: true })]) {
+    const { press, made, store } = prizeScreens();
+    store.getPet = async () => state;
+    assert.equal(await press("down"), null);
+    assert.deepEqual(made.pressed, ["down"]);
+  }
 });

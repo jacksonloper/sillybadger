@@ -17,7 +17,8 @@ const LOSS_PER_HOUR = { food: 2, fun: 2.5, rest: 1.5 };
 const SURPRISE_CHANCE = 1 / 6; // when feeding, playing or being nice. Down always gets one
 const RARE_CHANCE = 1 / 25; // of a surprise being a rare one
 const PRIZE_CHANCE = 1 / 20; // of a press winning a prize, while it's being looked after well
-const PRIZE_WAIT = 5 * 60 * 1000; // how long a prize may take to make before another can be won
+const PRIZE_WAIT = 5 * 60 * 1000; // after one is won, before another can be. They cost money to make
+export const PRIZE_MAKING = 90 * 1000; // if it isn't made by then, it won't be
 
 const clamp = (n) => Math.max(0, Math.min(100, n));
 const pick = (list, random) => list[Math.floor(random() * list.length)];
@@ -63,6 +64,20 @@ export const isAsleep = (pet, now) => now < pet.napUntil;
 export function nap(pet, now) {
   const left = pet.napUntil - now;
   return { seconds: Math.ceil(left / 1000), rest: clamp(pet.rest + (left / NAP) * NAP_REST) };
+}
+
+/**
+ * Somebody asks for a prize in the prize screens. Gives the pet afterwards and an answer:
+ * "ok" if one should be made now, "ready" if one was waiting, "making", "unwell" or "soon".
+ */
+export function askForPrize(before, now) {
+  const pet = catchUp(before, Math.max(now, before.seen));
+  const since = now - pet.prizeAsked;
+  if (pet.prizeWaiting) return { pet, answer: "ready", prize: pet.prizeWaiting };
+  if (since < PRIZE_MAKING) return { pet, answer: "making", asked: pet.prizeAsked };
+  if (pet.gone || grade(pet) > "B") return { pet, answer: "unwell" };
+  if (since < PRIZE_WAIT) return { pet, answer: "soon", minutes: Math.ceil((PRIZE_WAIT - since) / 60000) };
+  return { pet: { ...pet, prizeAsked: now }, answer: "ok" };
 }
 
 export const prizeText = (name) => `It won a prize! ${name}`;

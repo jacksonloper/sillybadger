@@ -30,6 +30,26 @@ export const ICONS = {
     ".....yy.....", "....yyyy....", "...ywyyyy...", "..ywyyyyyy..", "..ywyyyyyy..", "..ywyyyyyy..",
     "..yyyyyyyy..", ".yyyyyyyyyy.", "yyyyyyyyyyyy", "oooooooooooo", ".....rr.....", ".....rr.....",
   ],
+  star: [
+    ".....yy.....", ".....yy.....", "....yyyy....", "yyyyyyyyyyyy", ".yyyyyyyyyy.", "..yyyyyyyy..",
+    "...yyyyyy...", "..yyyyyyyy..", "..yyyyyyyy..", ".yyyy..yyyy.", ".yyy....yyy.", ".y........y.",
+  ],
+  cup: [
+    "............", "yyyyyyyyyyyy", "y.yyyyyyyy.y", "y.ywyyyyyy.y", "y.ywyyyyyy.y", ".yyyyyyyyyy.",
+    "...yyyyyy...", "....yyyy....", ".....yy.....", ".....yy.....", "...oooooo...", "..oooooooo..",
+  ],
+  next: [
+    "............", ".....ww.....", "....wwww....", "...wwwwww...", "..wwwwwwww..", ".wwwwwwwwww.",
+    "....wwww....", "....wwww....", "....wwww....", "....wwww....", "....wwww....", "............",
+  ],
+  last: [
+    "............", "....wwww....", "....wwww....", "....wwww....", "....wwww....", "....wwww....",
+    ".wwwwwwwwww.", "..wwwwwwww..", "...wwwwww...", "....wwww....", ".....ww.....", "............",
+  ],
+  cross: [
+    "............", ".rr......rr.", ".rrr....rrr.", "..rrr..rrr..", "...rrrrrr...", "....rrrr....",
+    "....rrrr....", "...rrrrrr...", "..rrr..rrr..", ".rrr....rrr.", ".rr......rr.", "............",
+  ],
   gift: [
     "...yy..yy...", "..y..yy..y..", "...yyyyyy...", "pppppyyppppp", "pppppyyppppp", "............",
     ".ppppyypppp.", ".ppppyypppp.", ".yyyyyyyyyy.", ".ppppyypppp.", ".ppppyypppp.", ".ppppyypppp.",

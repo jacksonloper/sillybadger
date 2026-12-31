@@ -12,7 +12,7 @@ badger lives in Netlify Database (Postgres), and it's the same one for everyone.
 | B | Play a game. This makes it tired and hungry |
 | C | Put it down for a 20 second nap. Any other button wakes it, which is rude |
 | Up | Clean up its messes, or pay it a compliment |
-| Down | A surprise |
+| Down | Open the prize screens. Down again is a surprise |
 
 Each button has a tile beside it on the screen, placed for a Tufty 2350. A, B and C show the
 need they fill up, a `!` means it needs doing, and a tile lights up when its button is pressed.
@@ -21,13 +21,18 @@ During a nap SLEEP stays lit, and the faint part of its meter shows where it's f
 - It gets hungry, bored, tired and messy with time, whether or not anyone is looking.
 - The grade in the corner is how well it's being looked after. Neglecting any one thing
   drags it down. The press that earns an A gets a special screen.
-- Surprises sometimes happen when pressing A, B or Up too. There are 19 to find
+- Down twice is a surprise, and they sometimes happen when pressing A, B or Up too. There are 19 to find
   between all the devices, and one is very rare.
 - If nobody presses anything for 3 days, it moves in with a raccoon.
-- While its grade is A or B, each press has a 1 in 20 chance of winning it a prize, like a
-  Yawning Igloo or a Running Ice Cream. An AI invents the prize and draws the badger with it,
-  which takes about 15 seconds, so it's the next press that finds it. Every prize it has won
-  is in the cabinet at `/prizes`.
+- Down opens the prize screens, where the buttons do other things until you leave. Each
+  badge goes through them by itself, and is back with the badger after 3 minutes without a press.
+  - **New** gets the badger a prize, like a Yawning Igloo or a Running Ice Cream, if its grade
+    is A or B and it hasn't had one in the last 5 minutes. An AI invents the prize and draws the
+    badger with it. That takes about 15 seconds, and then any button opens it.
+  - **Look** goes through the prizes it has, newest first.
+- While its grade is A or B, every other press has a 1 in 20 chance of winning a prize too.
+  The next press finds it.
+- Every prize it has won is also in the cabinet at `/prizes`.
 
 ## API
 
@@ -37,7 +42,8 @@ During a nap SLEEP stays lit, and the faint part of its meter shows where it's f
 { "id": "badger-01", "button": "up" }
 ```
 
-- `id` (required): string of 1-64 characters, or a number. It's never shown or stored.
+- `id` (required): string of 1-64 characters, or a number, the same one every time for a badge.
+  It's never shown. Only a hash of it is stored, to remember which prize screen the badge is on.
 - `button` (required): one of `"a"`, `"b"`, `"c"`, `"up"`, `"down"`.
 
 The response is a 320x240 `image/png` of the badger after that press. Bad input gets a 400 with a
@@ -59,6 +65,7 @@ curl -X POST https://<site>.netlify.app/api/screen \
 - `netlify/functions/screen.mjs` - the function, served at `/api/screen`
 - `netlify/functions/prizes.mjs` - the prizes, served at `/api/prizes`
 - `public/prizes.html` - the prize cabinet, served at `/prizes`
+- `src/flow.mjs` - the prize screens that Down opens
 - `src/prize.mjs` - invents a prize and its picture, with Google's Gemini models
 - `public/llms.txt` - API instructions for LLMs, served at `/llms.txt`; keep it in step with the API
 - `src/handler.mjs` - request validation

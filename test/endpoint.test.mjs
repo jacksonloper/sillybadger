@@ -13,7 +13,7 @@ const MIGRATIONS = new URL("../netlify/database/migrations/", import.meta.url);
 test.before(async () => {
   if (skip) return;
   const { pool } = await import("../src/state.mjs");
-  await pool().query("DROP TABLE IF EXISTS devices, pet, prizes");
+  await pool().query("DROP TABLE IF EXISTS devices, pet, prizes, flows");
   for (const file of (await readdir(MIGRATIONS)).sort()) {
     await pool().query(await readFile(new URL(file, MIGRATIONS), "utf8"));
   }
@@ -80,8 +80,33 @@ test("a prize is kept, and the next press finds it", { skip }, async () => {
   assert.ok(pet.text.includes("Prize after 1") && !pet.prizeWaiting);
   const shown = await (await import("../netlify/functions/screen.mjs")).default(new Request("http://localhost/api/screen?id=one"));
   assert.equal(shown.status, 200);
+
+  // Each device goes through the prize screens by itself
+  const state = await import("../src/state.mjs");
+  await post({ id: "one", button: "down" });
+  assert.equal((await state.getFlow("one")).mode, "menu");
+  assert.equal(await state.getFlow("two"), null);
+  await post({ id: "one", button: "b" });
+  assert.equal((await state.getFlow("one")).number, 2);
+  assert.equal(await state.getFlow("one", Date.now() + 10 * 60000), null); // it wandered off
+  await post({ id: "one", button: "c" });
+  assert.equal(await state.getFlow("one"), null);
+  assert.ok(!(await state.pool().query("SELECT device FROM flows")).rows.some((row) => row.device === "one"));
+
+  await state.pool().query("UPDATE pet SET state = state || '{\"food\": 95, \"fun\": 95, \"rest\": 95, \"prizeAsked\": 0}'");
+  assert.equal((await state.askForPrize(Date.now(), "")).answer, "none");
+  assert.equal((await state.askForPrize(Date.now(), "a key")).answer, "ok");
+  assert.equal((await state.askForPrize(Date.now(), "a key")).answer, "making");
+  await assert.rejects(state.makePrize(async () => { throw new Error("no paint"); }, "a key"));
+  assert.equal((await state.askForPrize(Date.now(), "a key")).answer, "ok"); // so it can be asked for again
+  const third = await state.makePrize(invent, "a key");
+  assert.deepEqual((await state.askForPrize(Date.now(), "a key")).prize, third);
+  await state.takePrize(third.id);
+  assert.ok(!(await getPet()).prizeWaiting);
+  assert.equal((await state.getPrize(3)).name, "Prize after 2");
+  assert.equal(await state.getPrize(4), null);
   const { default: cabinet } = await import("../netlify/functions/prizes.mjs");
-  assert.equal((await (await cabinet(new Request("http://localhost/api/prizes"))).json()).length, 2);
+  assert.equal((await (await cabinet(new Request("http://localhost/api/prizes"))).json()).length, 3);
 });
 
 test.after(async () => {

@@ -1,7 +1,7 @@
 import { inflateSync } from "node:zlib";
 import { encodePng } from "./png.mjs";
 import { glyph, GLYPH_W, GLYPH_H } from "./font.mjs";
-import { grade, isAsleep, nap, scene, SURPRISE_COUNT } from "./pet.mjs";
+import { grade, isAsleep, nap, prizeText, scene, SURPRISE_COUNT } from "./pet.mjs";
 import { COLOURS as ICON_COLOURS, ICONS } from "./icons.mjs";
 import { COLOURS, SCENES, SCENE_W } from "./scenes.mjs";
 
@@ -50,11 +50,11 @@ class Canvas {
       if (x >= 0 && x < SIDE_X && y >= 0 && y < SCENE_BOTTOM) this.rect(x, y, 2, 2, rgb.subarray(i * 3, i * 3 + 3));
     }
   }
-  /** One of the pictures in icons.mjs, at twice its size. */
-  icon(name, left, top) {
+  /** One of the pictures in icons.mjs, at twice its size unless told otherwise. */
+  icon(name, left, top, scale = 2) {
     ICONS[name].forEach((row, y) => {
       [...row].forEach((letter, x) => {
-        if (letter !== ".") this.rect(left + x * 2, top + y * 2, 2, 2, ICON_COLOURS[letter]);
+        if (letter !== ".") this.rect(left + x * scale, top + y * scale, scale, scale, ICON_COLOURS[letter]);
       });
     });
   }
@@ -214,5 +214,71 @@ export function renderScreen(pet, now, prizePicture) {
   }
   drawSideTile(cv, 42, BUTTON_Y.up, tiles.up, pet.pressed === "up");
   drawSideTile(cv, 128, BUTTON_Y.down, tiles.down, pet.pressed === "down");
+  return encodePng(WIDTH, HEIGHT, cv.px);
+}
+
+const GOLD = [255, 205, 70];
+const GREY = [150, 154, 170];
+const PINK = [255, 140, 200];
+
+/** What the buttons do in each of the prize screens (see flow.mjs). */
+const FLOW_TILES = {
+  menu: {
+    a: { word: "New", icon: "star", colour: GOLD },
+    b: { word: "Look", icon: "cup", colour: [255, 160, 64] },
+    c: { word: "Back", icon: "cross", colour: GREY },
+    down: { word: "Wow!", icon: "gift", colour: PINK },
+  },
+  wait: {
+    a: { word: "Open", icon: "gift", colour: PINK },
+    b: { word: "Open", icon: "gift", colour: PINK },
+    c: { word: "Open", icon: "gift", colour: PINK },
+  },
+  look: {
+    a: { word: "Menu", icon: "cup", colour: GREY },
+    b: { word: "Menu", icon: "cup", colour: GREY },
+    c: { word: "Done", icon: "cross", colour: GREY },
+    up: { word: "Next", icon: "next", colour: [120, 172, 255] },
+    down: { word: "Back", icon: "last", colour: [120, 172, 255] },
+  },
+};
+
+/**
+ * Draw one of the prize screens. `count` is how many prizes there are, and `prize` is the
+ * one being looked at: { name, picture }.
+ */
+export function renderFlow(flow, { count = 0, prize } = {}) {
+  const cv = new Canvas();
+  cv.rect(0, 0, WIDTH, HEIGHT, BG);
+  let text = flow.note;
+  if (flow.mode === "look") {
+    cv.prize(prize.picture, (WIDTH - SIDE_X) / 2);
+    drawBanner(cv, flow.isNew ? "New prize!" : `Prize ${flow.number} of ${count}`, LIT);
+    text = flow.isNew ? prizeText(prize.name) : prize.name;
+  } else {
+    const waiting = flow.mode === "wait";
+    cv.rect(0, 0, SIDE_X, SCENE_BOTTOM, TILE);
+    cv.icon(waiting ? "gift" : "cup", 16, 31, 6);
+    cv.text(waiting ? "WAIT.." : "PRIZES", 104, 38, 4, LIT);
+    const under = waiting ? "It won one!" : count === 1 ? "1 so far" : `${count} so far`;
+    cv.text(under, 104, 78, 2, TEXT);
+    text ??= waiting ? "Wrapping its prize! Press any button to open it." : "Get a new prize, or look at its prizes?";
+  }
+  const lines = wrap(text).slice(0, TEXT_ROWS);
+  const top = (SCENE_BOTTOM + TILES_TOP) / 2 - lines.length * 8;
+  lines.forEach((line, i) => cv.textCentered(line, SIDE_X / 2, top + i * 16, 2, TEXT));
+
+  const tiles = FLOW_TILES[flow.mode];
+  for (const [button, cx] of Object.entries(BUTTON_X)) {
+    const tile = tiles[button];
+    const x = cx - TILE_W / 2;
+    drawTile(cv, x, TILES_TOP, TILE_W, HEIGHT - TILES_TOP, tile.colour, false);
+    const w = 24 + 5 + textWidth(tile.word, 2);
+    cv.icon(tile.icon, Math.round(cx - w / 2), TILES_TOP + 12);
+    cv.text(tile.word, Math.round(cx - w / 2) + 29, TILES_TOP + 18, 2, TEXT);
+    for (let i = 0; i < 4; i++) cv.rect(cx - 6 + i * 2, HEIGHT - 9 + i * 2, 12 - i * 4, 2, tile.colour);
+  }
+  if (tiles.up) drawSideTile(cv, 42, BUTTON_Y.up, tiles.up, false);
+  if (tiles.down) drawSideTile(cv, 128, BUTTON_Y.down, tiles.down, false);
   return encodePng(WIDTH, HEIGHT, cv.px);
 }
