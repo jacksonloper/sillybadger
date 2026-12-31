@@ -56,6 +56,12 @@ export const SURPRISE_COUNT = Object.keys(SURPRISES).length;
 
 export const isAsleep = (pet, now) => now < pet.napUntil;
 
+/** While it's asleep: how long is left, and how rested it will be if it's left alone. */
+export function nap(pet, now) {
+  const left = pet.napUntil - now;
+  return { minutes: Math.ceil(left / 60000), rest: clamp(pet.rest + (left / NAP) * NAP_REST) };
+}
+
 /** Which picture in scenes.mjs shows how it's doing. The most urgent thing wins. */
 export function scene(pet, now) {
   if (pet.gone) return "gone";

@@ -1,7 +1,7 @@
 import { inflateSync } from "node:zlib";
 import { encodePng } from "./png.mjs";
 import { glyph, GLYPH_W, GLYPH_H } from "./font.mjs";
-import { grade, isAsleep, scene, SURPRISE_COUNT } from "./pet.mjs";
+import { grade, isAsleep, nap, scene, SURPRISE_COUNT } from "./pet.mjs";
 import { COLOURS as ICON_COLOURS, ICONS } from "./icons.mjs";
 import { COLOURS, SCENES, SCENE_W } from "./scenes.mjs";
 
@@ -13,6 +13,7 @@ const TEXT = [235, 238, 245];
 const LIT = [255, 176, 32];
 const RED = [214, 60, 60];
 const TILE = [44, 46, 60];
+const FILLING = [52, 74, 116];
 const SCENE_TOP = 10; // how much of the top of the scenes to leave out
 
 class Canvas {
@@ -129,14 +130,15 @@ function drawAlert(cv, x, y) {
   cv.text("!", x + 2, y + 2, 2, TEXT);
 }
 
-/** A, B and C: what it does, and the need it fills up. */
-function drawNeedTile(cv, cx, tile, level, pressed, quiet) {
+/** A, B and C: what it does, and the need it fills up. If it's filling now, the rest is faint. */
+function drawNeedTile(cv, cx, tile, level, pressed, quiet, fillingTo = 0) {
   const x = cx - TILE_W / 2;
   drawTile(cv, x, TILES_TOP, TILE_W, HEIGHT - TILES_TOP, tile.colour, pressed);
   const w = 24 + 5 + textWidth(tile.word, 2);
   cv.icon(tile.icon, Math.round(cx - w / 2), TILES_TOP + 4);
   cv.text(tile.word, Math.round(cx - w / 2) + 29, TILES_TOP + 10, 2, pressed ? BG : TEXT);
   cv.rect(x + 6, TILES_TOP + 31, TILE_W - 12, 12, BG);
+  cv.rect(x + 8, TILES_TOP + 33, Math.round((TILE_W - 16) * fillingTo / 100), 8, FILLING);
   cv.rect(x + 8, TILES_TOP + 33, Math.round((TILE_W - 16) * level / 100), 8, level < 25 ? RED : tile.colour);
   for (let i = 0; i < 4; i++) cv.rect(cx - 6 + i * 2, HEIGHT - 9 + i * 2, 12 - i * 4, 2, pressed ? BG : tile.colour);
   if (level < 25 && !quiet) drawAlert(cv, x, TILES_TOP);
@@ -154,6 +156,13 @@ function drawSideTile(cv, y, cy, tile, pressed) {
   if (tile.alert) drawAlert(cv, x, y);
 }
 
+/** A note in the corner of the picture. */
+function drawBanner(cv, text, colour) {
+  const w = textWidth(text, 2) + 12;
+  cv.rect(SIDE_X - w, SCENE_BOTTOM - 22, w, 22, colour);
+  cv.text(text, SIDE_X - w + 6, SCENE_BOTTOM - 18, 2, BG);
+}
+
 /** Draw the screen: the pet, what just happened, and a tile beside each button. */
 export function renderScreen(pet, now) {
   if (pet.gotAnA) return renderGradeA();
@@ -169,10 +178,11 @@ export function renderScreen(pet, now) {
   if (pet.isNew && now < pet.doneAt) {
     const count = pet.found.length;
     const banner = count === SURPRISE_COUNT ? `You found all ${count}!` : `New! ${count} of ${SURPRISE_COUNT}`;
-    const w = textWidth(banner, 2) + 12;
-    cv.rect(SIDE_X - w, SCENE_BOTTOM - 22, w, 22, LIT);
-    cv.text(banner, SIDE_X - w + 6, SCENE_BOTTOM - 18, 2, BG);
+    drawBanner(cv, banner, LIT);
   }
+
+  const sleep = isAsleep(pet, now) && !pet.gone ? nap(pet, now) : null;
+  if (sleep) drawBanner(cv, `Wakes in ${sleep.minutes} min`, [120, 172, 255]);
 
   const lines = wrap(pet.text).slice(0, TEXT_ROWS);
   const top = (SCENE_BOTTOM + TILES_TOP) / 2 - lines.length * 8;
@@ -182,7 +192,8 @@ export function renderScreen(pet, now) {
   const tiles = buttonTiles(pet, now);
   for (const [button, cx] of Object.entries(BUTTON_X)) {
     const level = pet.gone ? 0 : pet[tiles[button].need];
-    drawNeedTile(cv, cx, tiles[button], level, pet.pressed === button, pet.gone || isAsleep(pet, now));
+    const sleeping = sleep && button === "c"; // its tile stays lit, and its meter shows where it's going
+    drawNeedTile(cv, cx, tiles[button], level, sleeping || pet.pressed === button, pet.gone || sleep, sleeping ? sleep.rest : 0);
   }
   drawSideTile(cv, 42, BUTTON_Y.up, tiles.up, pet.pressed === "up");
   drawSideTile(cv, 128, BUTTON_Y.down, tiles.down, pet.pressed === "down");

@@ -16,6 +16,7 @@ badger lives in Netlify Database (Postgres), and it's the same one for everyone.
 
 Each button has a tile beside it on the screen, placed for a Tufty 2350. A, B and C show the
 need they fill up, a `!` means it needs doing, and a tile lights up when its button is pressed.
+During a nap SLEEP stays lit, and the faint part of its meter shows where it's filling up to.
 
 - It gets hungry, bored, tired and messy with time, whether or not anyone is looking.
 - The grade in the corner is how well it's being looked after. Neglecting any one thing
