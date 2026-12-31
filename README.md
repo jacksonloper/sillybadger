@@ -54,6 +54,7 @@ curl -X POST https://<site>.netlify.app/api/screen \
 - `src/pet.mjs` - the rules of the game
 - `art/` - the badger's pictures, and the script that turns them into `src/scenes.mjs`.
   They were made once with OpenAI's image generator; the site itself doesn't use any AI
+- `tools/` - scripts for working on it, not used by the site
 - `src/icons.mjs` - the little pictures for the buttons
 - `src/jokes.mjs` - everything the badger can do and say. Add a line here to add a joke
 - `src/state.mjs` - Netlify Database access (`@netlify/database`)
@@ -82,10 +83,18 @@ netlify dev                           # serves the function with a local databas
 netlify database migrations apply     # in another terminal, whenever there's a new one
 ```
 
-## Test
-
-The tests need a scratch Postgres database (they recreate its tables):
+## Changing it
 
 ```sh
-NETLIFY_DB_URL=postgres://user:pass@localhost:5432/db npm test
+npm install         # the first time
+npm run preview     # draws every screen into preview.html, to check by eye
+npm run test:all    # runs every test, with its own temporary Postgres
 ```
+
+Pushing to `main` publishes it, usually within a minute. Badges show the change the next
+time they ask for a screen. `npm test` alone skips the database tests, unless `NETLIFY_DB_URL`
+is a scratch Postgres database (they recreate its tables).
+
+- To add a joke, add a line to `src/jokes.mjs`. The tests check that it fits.
+- To add a picture, see `art/PROMPTS.md`.
+- Keep players' names off the screen. The site is public, with no login.

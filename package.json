@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:all": "npm install --prefix tools --silent --no-audit --no-fund && node tools/test-all.mjs",
+    "preview": "node tools/preview.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
