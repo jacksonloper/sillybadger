@@ -1,8 +1,8 @@
 import { inflateSync } from "node:zlib";
 import { encodePng } from "./png.mjs";
 import { glyph, GLYPH_W, GLYPH_H } from "./font.mjs";
-import { grade, scene } from "./pet.mjs";
-import { PALETTE, SCENES, SCENE_W } from "./scenes.mjs";
+import { grade, scene, SURPRISE_COUNT } from "./pet.mjs";
+import { COLOURS, SCENES, SCENE_W } from "./scenes.mjs";
 
 export const WIDTH = 320;
 export const HEIGHT = 240;
@@ -31,9 +31,10 @@ class Canvas {
   }
   /** One of the pictures in scenes.mjs, at twice its size. */
   scene(name, top) {
-    const pixels = inflateSync(Buffer.from(SCENES[name], "base64"));
-    pixels.forEach((colour, i) => {
-      this.rect((i % SCENE_W) * 2, top + Math.floor(i / SCENE_W) * 2, 2, 2, PALETTE[colour]);
+    const data = inflateSync(Buffer.from(SCENES[name] ?? SCENES.content, "base64"));
+    data.subarray(COLOURS * 3).forEach((colour, i) => {
+      const rgb = data.subarray(colour * 3, colour * 3 + 3);
+      this.rect((i % SCENE_W) * 2, top + Math.floor(i / SCENE_W) * 2, 2, 2, rgb);
     });
   }
   text(str, x, y, scale, color) {
@@ -94,7 +95,17 @@ export function renderScreen(pet, now) {
   cv.text(pet.gone ? "?" : grade(pet), 290, 3, 3, LIT);
 
   cv.scene(scene(pet, now), BAR_H);
-  cv.text(`Day ${Math.floor((now - pet.born) / 86400000) + 1}`, 8, 34, 2, TEXT);
+  const day = `Day ${Math.floor((now - pet.born) / 86400000) + 1}`;
+  cv.rect(0, BAR_H, textWidth(day, 2) + 14, 24, BG);
+  cv.text(day, 8, 31, 2, TEXT);
+
+  if (pet.isNew && now < pet.doneAt) {
+    const count = pet.found.length;
+    const banner = count === SURPRISE_COUNT ? `You found all ${count}!` : `New! ${count} of ${SURPRISE_COUNT}`;
+    const w = textWidth(banner, 2) + 12;
+    cv.rect(WIDTH - w, 158, w, 22, LIT);
+    cv.text(banner, WIDTH - w + 6, 162, 2, BG);
+  }
 
   const lines = wrap(pet.text).slice(0, TEXT_ROWS);
   const top = 207 - lines.length * 8;

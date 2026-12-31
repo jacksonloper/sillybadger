@@ -9,14 +9,16 @@ badger lives in Netlify Database (Postgres), and it's the same one for everyone.
 | Button | What it does |
 | --- | --- |
 | A | Feed it |
-| B | Play with it. This makes it tired and hungry |
+| B | Play a game. This makes it tired and hungry |
 | C | Put it down for a 10 minute nap. Any other button wakes it, which is rude |
 | Up | Clean up its messes, or pay it a compliment |
-| Down | Nobody knows |
+| Down | A surprise |
 
 - It gets hungry, bored, tired and messy with time, whether or not anyone is looking.
 - The grade in the corner is how well it's being looked after. Neglecting any one thing
   drags it down. Whoever presses the button that earns an A finds out that Hoy got the credit.
+- Surprises sometimes happen when pressing A, B or Up too. There are 19 to find
+  between all the devices, and one is very rare.
 - If nobody presses anything for 3 days, it moves in with a raccoon.
 
 ## API
@@ -49,6 +51,7 @@ curl -X POST https://<site>.netlify.app/api/screen \
 - `src/pet.mjs` - the rules of the game
 - `art/` - the badger's pictures, and the script that turns them into `src/scenes.mjs`.
   They were made once with OpenAI's image generator; the site itself doesn't use any AI
+- `src/jokes.mjs` - everything the badger can do and say. Add a line here to add a joke
 - `src/state.mjs` - Netlify Database access (`@netlify/database`)
 - `netlify/database/migrations/` - SQL migrations; Netlify applies them on each deploy
 - `src/render.mjs`, `src/font.mjs`, `src/png.mjs` - drawing and PNG encoding, no native dependencies
