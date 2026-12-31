@@ -1,0 +1,16 @@
+{
+  "name": "sillybadger",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.6.1"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@netlify/db": "^0.4.0",
+    "pg": "^8.23.1"
+  }
+}
